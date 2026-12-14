@@ -212,7 +212,7 @@
           await window.kosamuraAPI.requestRegistration(
             document.getElementById('requestEmail').value
           );
-          showStatus('許可されたメールアドレスの場合、登録リンクを送信しました。', false);
+          showStatus('入力されたメールアドレスに登録リンクを送信しました。', false);
           requestForm.reset();
         } catch (error) {
           showStatus(error.message, true);
@@ -230,7 +230,7 @@
           await window.kosamuraAPI.requestPasswordReset(
             document.getElementById('resetEmail').value
           );
-          showStatus('登録済みの場合、再設定リンクを送信しました。', false);
+          showStatus('入力されたメールアドレスに再設定リンクを送信しました。', false);
           resetRequestForm.reset();
         } catch (error) {
           showStatus(error.message, true);
