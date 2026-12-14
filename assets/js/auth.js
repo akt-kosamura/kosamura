@@ -16,17 +16,20 @@
   ].join(';');
   document.body.appendChild(authStatus);
 
+  const authScript = document.currentScript ||
+    document.querySelector('script[src*="assets/js/auth.js"]');
+  const authScriptUrl = authScript
+    ? new URL(authScript.src, window.location.href)
+    : new URL('assets/js/auth.js', window.location.href);
+
   function appPageUrl(page) {
-    const script = document.currentScript ||
-      document.querySelector('script[src*="/assets/js/auth.js"]');
-    const scriptUrl = new URL(script.src, window.location.href);
     const marker = '/assets/js/auth.js';
-    const markerIndex = scriptUrl.pathname.lastIndexOf(marker);
-    if (scriptUrl.protocol !== 'file:' && markerIndex >= 0) {
-      const appRoot = scriptUrl.pathname.slice(0, markerIndex);
-      return new URL(appRoot + '/' + page, scriptUrl.origin);
+    const markerIndex = authScriptUrl.pathname.lastIndexOf(marker);
+    if (authScriptUrl.protocol !== 'file:' && markerIndex >= 0) {
+      const appRoot = authScriptUrl.pathname.slice(0, markerIndex);
+      return new URL(appRoot + '/' + page, authScriptUrl.origin);
     }
-    return new URL('../../' + page, scriptUrl);
+    return new URL('../../' + page, authScriptUrl);
   }
 
   function accountPageUrl() {

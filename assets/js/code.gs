@@ -971,8 +971,8 @@ function completePasswordReset(params) {
   }
 
   const password = String(params.password || '');
-  if (password.length < 10 || password.length > 256) {
-    throw new Error('パスワードは10文字以上で入力してください');
+  if (!password) {
+    throw new Error('パスワードを入力してください');
   }
 
   return withScriptLock(() => {
@@ -1015,8 +1015,8 @@ function completeRegistration(params) {
   const grade = String(params.grade || '').trim();
   const className = String(params.className || '').trim();
   const showNicknameValue = String(params.showNickname || '').toLowerCase();
-  if (password.length < 10 || password.length > 256) {
-    throw new Error('パスワードは10文字以上で入力してください');
+  if (!password) {
+    throw new Error('パスワードを入力してください');
   }
   if (!nickname || nickname.length > 40 || !name || name.length > 80 ||
       !grade || grade.length > 40 || !className || className.length > 40 ||
@@ -1090,9 +1090,6 @@ function loginUser(emailValue, password, clientInfo) {
   let status = '失敗';
   try {
     email = normalizeEmail(emailValue);
-    if (String(password || '').length > 256) {
-      throw new Error('メールアドレスまたはパスワードが正しくありません');
-    }
     const rateKey = 'login_attempt_' + sha256Hex(email);
     checkRateLimit(rateKey, 5, 900);
     const sheet = getUserSheet();
@@ -1106,7 +1103,7 @@ function loginUser(emailValue, password, clientInfo) {
     const legacyPasswordHash = row ? String(row[2] || '') : '';
     const suppliedPassword = String(password || '');
     const passwordHash = derivePasswordHash(
-      suppliedPassword,
+      row && legacyPasswordHash ? suppliedPassword : '',
       row && legacyPasswordHash ? storedPassword : DUMMY_PASSWORD_SALT
     );
     const legacyHashMatches = constantTimeEquals(
@@ -1200,7 +1197,6 @@ function getMyPosts(userEmail) {
 
 function deleteMyAccount(session, password) {
   const suppliedPassword = String(password || '');
-  if (suppliedPassword.length > 256) throw new Error('現在のパスワードが正しくありません');
   return withScriptLock(() => {
     const spreadsheet = requireSpreadsheetId();
     const sheet = getUserSheet();
@@ -1213,7 +1209,7 @@ function deleteMyAccount(session, password) {
     const row = rows[rowIndex];
     const legacyPasswordHash = String(row[2] || '');
     const passwordHash = derivePasswordHash(
-      suppliedPassword,
+      legacyPasswordHash ? suppliedPassword : '',
       legacyPasswordHash ? String(row[1] || '') : DUMMY_PASSWORD_SALT
     );
     const plainPasswordMatches = constantTimeEquals(
