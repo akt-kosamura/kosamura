@@ -1,7 +1,15 @@
 /* 考査村 共通CSS */
 
 /* ===== リセット・ベーススタイル ===== */
-* {
+html {
+  font-size: 16px;
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
+}
+
+*,
+*::before,
+*::after {
   margin: 0;
   padding: 0;
   box-sizing: border-box;
@@ -9,7 +17,7 @@
 
 body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    line-height: 1.6;
+  line-height: 1.6;
   color: #333;
   background: #f8f9fa;
 }
@@ -51,20 +59,36 @@ body {
 }
 
 /* ===== ヘッダー共通スタイル ===== */
-header {
+#site-header {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.6;
+  letter-spacing: normal;
   background: #ffffff;
   box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+  border-bottom: 1px solid #cfd4da;
   z-index: 1000;
 }
 
-.header-inner {
+#site-header .header-inner {
   max-width: 1200px;
   margin: 0 auto;
-  padding: 16px 2%;
+  padding: 16px 2% 0;
+  box-sizing: border-box;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.6;
+  letter-spacing: normal;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -72,7 +96,15 @@ header {
   gap: 16px;
 }
 
-.header-title {
+#site-header .header-title {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.6;
+  letter-spacing: normal;
   display: flex;
   gap: 19px;
   align-items: center;
@@ -84,74 +116,133 @@ header {
 .year-header { transition: background 0.18s ease; }
 .year-header:hover { background: #e8eef6; cursor: pointer; }
 
-.site-title {
+#site-header .site-title {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: inherit;
   font-size: 1.5rem;
   font-weight: 700;
+  line-height: 1.6;
   letter-spacing: 0.04em;
   color: #0071e3;
   display: inline-block;
 }
 
-.site-subtitle {
+#site-header .site-subtitle {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: inherit;
   font-size: 0.9rem;
+  font-weight: 400;
+  line-height: 1.6;
+  letter-spacing: normal;
   color: #6e6e73;
 }
 
 /* ===== ナビゲーション共通スタイル ===== */
-nav {
+#site-header #freeModeStatus {
+  min-width: 120px;
+  margin: 0 3px 0 24px;
+  padding: 4px 14px;
+  box-sizing: border-box;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.6;
+  letter-spacing: normal;
+  text-align: center;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+}
+
+#site-header nav {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.6;
+  letter-spacing: normal;
   width: 100%;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
 }
 
-nav ul {
+#site-header nav ul {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.6;
+  letter-spacing: normal;
   display: flex;
   justify-content: center;
   list-style: none;
+  white-space: nowrap;
+  gap: 0;
+}
+
+#site-header nav ul li {
   margin: 0;
   padding: 0;
-  white-space: nowrap;
+  box-sizing: border-box;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.6;
+  letter-spacing: normal;
 }
 
-nav li {
+#site-header nav ul li a {
   margin: 0;
-}
-
-nav a {
-  display: block;
   padding: 8px 16px;
-  color: #1d1d20;
+  box-sizing: border-box;
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 400;
+  line-height: 1.6;
+  letter-spacing: normal;
+  display: block;
+  color: #1d1d1f;
   text-decoration: none;
-  border-bottom: 1px solid #ccc;
+  border-bottom: 3px solid transparent;
   transition: background 0.2s;
   flex-shrink: 0;
-  font-size: 0.95rem;
   background: transparent;
 }
 
-nav a:hover {
+#site-header nav ul li a i {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  line-height: inherit;
+  color: #b0b5ba;
+}
+
+#site-header nav ul li a:hover {
   background: #e8ecf2;
 }
 
-nav a.active {
-  background: #d0e4fd;
-  border-bottom: 3px solid var(--accent);
+#site-header nav ul li a.active {
+  background: #d9eaff;
+  border-bottom: 3px solid #0071e3;
+  color: #1d1d1f;
+}
+
+#site-header nav ul li a.active i {
+  color: #0071e3;
 }
 
 /* ===== フリーモードステータス ===== */
 .free-mode-status {
-  min-width: 120px;
-  text-align: center;
-  font-size: 15px;
-  font-weight: bold;
-  padding: 4px 14px;
-  border-radius: 6px;
-  margin-left: 24px;
-  margin-right: 3px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 34px;
   box-sizing: border-box;
 }
 
@@ -396,17 +487,17 @@ table.collection td:first-child {
 
 /* ===== レスポンシブ対応 ===== */
 @media (max-width: 700px) {
-  .header-title {
+  #site-header .header-title {
     flex-direction: column;
     align-items: flex-start;
     gap: 8px;
   }
   
-  .site-title {
+  #site-header .site-title {
     font-size: 1.6rem;
   }
   
-  .site-subtitle {
+  #site-header .site-subtitle {
     font-size: 0.85rem;
   }
   
@@ -417,14 +508,14 @@ table.collection td:first-child {
 }
 
 @media (max-width: 600px) {
-  .header-inner {
+  #site-header .header-inner {
     flex-direction: column;
     align-items: stretch;
     gap: 6px;
-    padding: 10px 1.5%;
+    padding: 10px 1.5% 0;
   }
   
-  .header-title {
+  #site-header .header-title {
     flex-direction: column;
     align-items: flex-start;
     gap: 4px;
@@ -438,24 +529,24 @@ table.collection td:first-child {
 .popup-content h2 { margin:0 0 0.6rem 0; font-size:1.05rem; }
 .countdown-text { font-size:1.6rem; text-align:center; }
 .ad-video { background:#000; border-radius:8px; overflow:hidden; padding:0.4rem; margin-bottom:0.6rem; }
-  nav ul {
+  #site-header nav ul {
     flex-direction: row;
     align-items: center;
     justify-content: flex-start;
     gap: 0;
   }
   
-  nav a {
+  #site-header nav ul li a {
     font-size: 0.97rem;
     padding: 8px 8px;
-    border-bottom: 1px solid #eee;
+    border-bottom-width: 3px;
   }
   
-  .site-title {
+  #site-header .site-title {
     font-size: 1.4rem;
   }
   
-  .site-subtitle {
+  #site-header .site-subtitle {
     font-size: 0.8rem;
   }
   

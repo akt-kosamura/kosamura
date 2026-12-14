@@ -36,33 +36,6 @@
     return appPageUrl('pages/account.html');
   }
 
-  function showSessionControls(profile) {
-    const nav = document.querySelector('header nav ul');
-    if (!nav || nav.querySelector('[data-session-control]')) return;
-    const myPageItem = document.createElement('li');
-    myPageItem.dataset.sessionControl = 'true';
-    const myPageLink = document.createElement('a');
-    myPageLink.href = appPageUrl('pages/mypage.html').href;
-    myPageLink.textContent = 'マイページ';
-    myPageItem.appendChild(myPageLink);
-    nav.appendChild(myPageItem);
-
-    const item = document.createElement('li');
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = `${profile.nickname || profile.email} · ログアウト`;
-    button.addEventListener('click', async () => {
-      button.disabled = true;
-      try {
-        await window.kosamuraAPI.logout();
-      } finally {
-        window.location.replace(accountPageUrl().href);
-      }
-    });
-    item.appendChild(button);
-    nav.appendChild(item);
-  }
-
   async function showAuthenticatedPage(profile) {
     localStorage.setItem('kosamura_user_profile', JSON.stringify(profile));
     window.kosamuraCurrentUser = profile;
@@ -75,7 +48,6 @@
   }
 
   function revealAuthenticatedPage(profile) {
-    showSessionControls(profile);
     const main = document.getElementById('main-content');
     if (main) main.style.display = '';
     authStatus.remove();

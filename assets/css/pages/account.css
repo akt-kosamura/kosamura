@@ -11,6 +11,7 @@
 
 body {
   min-height: 100vh;
+  background: #f3f6fb;
   margin: 0;
   display: grid;
   place-items: center;
@@ -19,6 +20,7 @@ body {
 
 .account-card {
   width: min(100%, 420px);
+  margin: 0;
   padding: 32px;
   border: 1px solid #e1e7f0;
   border-radius: 16px;
@@ -35,6 +37,9 @@ body {
 h1 {
   margin: 20px 0;
   font-size: 1.6rem;
+  background: none;
+  color: #172033;
+  -webkit-text-fill-color: currentColor;
 }
 
 h2 {

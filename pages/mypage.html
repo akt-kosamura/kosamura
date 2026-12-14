@@ -6,8 +6,9 @@
   <meta name="kosamura-api-base" content="https://script.google.com/macros/s/AKfycbzS-uZ4c1OMBcCSq38G1Vx7a04BO3R7n7SLRJNVGSRS4AcjuYlDPSzTYDhMbpVebAnJ/exec">
   <title>マイページ - 考査村</title>
   <link rel="stylesheet" href="../assets/css/common.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
   <style>
-    body { padding: 82px 20px 36px; }
+    body { padding: 170px 20px 36px; }
     main { width: min(100%, 900px); margin: 0 auto; }
     h1 { margin: 18px 0; }
     section { margin: 18px 0; padding: 20px; border: 1px solid #e1e7ef; border-radius: 12px; background: #fff; }
@@ -29,27 +30,14 @@
     .danger-zone button { background: #b42318; }
     .error { color: #b42318; }
     @media (max-width: 600px) {
-      body { padding: 72px 12px 24px; }
+      body { padding: 165px 12px 24px; }
       section { padding: 15px; }
     }
   </style>
 </head>
 <body>
-  <header>
-    <div class="header-inner">
-      <div class="header-title">
-        <div class="site-title">秋高考査村</div>
-        <div class="site-subtitle">マイページ</div>
-      </div>
-      <nav aria-label="メインナビゲーション">
-        <ul>
-          <li><a href="../index.html">ホーム</a></li>
-          <li><a href="table.html">考査一覧</a></li>
-          <li><a href="search.html">詳細検索</a></li>
-        </ul>
-      </nav>
-    </div>
-  </header>
+  <header id="site-header"></header>
+  <script src="../assets/js/header.js"></script>
 
   <main id="main-content" style="display:none">
     <h1>マイページ</h1>
@@ -72,6 +60,11 @@
     <section>
       <h2>自分の投稿（<span id="postCount">0</span>件）</h2>
       <div id="postList" class="post-list">読み込み中…</div>
+    </section>
+
+    <section>
+      <h2>ログアウト</h2>
+      <button id="logoutButton" type="button">ログアウト</button>
     </section>
 
     <section class="danger-zone">
@@ -204,6 +197,19 @@
           location.replace(new URL('account.html', location.href).href);
         } catch (error) {
           showStatus(error.message || 'アカウントを削除できませんでした。', true);
+          button.disabled = false;
+        }
+      });
+
+      document.getElementById('logoutButton').addEventListener('click', async event => {
+        const button = event.currentTarget;
+        button.disabled = true;
+        showStatus('ログアウトしています…', false);
+        try {
+          await window.kosamuraAPI.logout();
+          location.replace(new URL('account.html', location.href).href);
+        } catch (error) {
+          showStatus(error.message || 'ログアウトできませんでした。', true);
           button.disabled = false;
         }
       });
