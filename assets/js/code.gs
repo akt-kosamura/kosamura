@@ -23,8 +23,12 @@ const USER_SESSION_TTL = 21600;
 const PASSWORD_HASH_ROUNDS = 10000;
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 const DUMMY_PASSWORD_SALT = 'kosamura-login-timing-salt-v1';
-const CORE_USER_HEADERS = [
+const LEGACY_CORE_USER_HEADERS = [
   'Email', 'Password Salt', 'Password Hash', 'Nickname', 'Name',
+  'Grade', 'Class', 'Created At', 'Session Token Hash', 'Session Expires At'
+];
+const CORE_USER_HEADERS = [
+  'Email', 'Password', 'Legacy Password Hash', 'Nickname', 'Name',
   'Grade', 'Class', 'Created At', 'Session Token Hash', 'Session Expires At'
 ];
 const USER_HEADERS = CORE_USER_HEADERS.concat([
@@ -701,10 +705,16 @@ function getUserSheet() {
     sheet.getRange(1, 1, 1, USER_HEADERS.length).setValues([USER_HEADERS]);
     return sheet;
   }
-  for (let i = 0; i < CORE_USER_HEADERS.length; i++) {
-    if (String(headers[i] || '').trim() !== CORE_USER_HEADERS[i]) {
-      throw new Error('userListシートの1行目が想定した列名と一致しません');
-    }
+  const isLegacyPasswordSchema = LEGACY_CORE_USER_HEADERS.every((header, index) =>
+    String(headers[index] || '').trim() === header);
+  if (isLegacyPasswordSchema) {
+    sheet.getRange(1, 2, 1, 2).setValues([[
+      CORE_USER_HEADERS[1],
+      CORE_USER_HEADERS[2]
+    ]]);
+  } else if (CORE_USER_HEADERS.some((header, index) =>
+    String(headers[index] || '').trim() !== header)) {
+    throw new Error('userListシートの1行目が想定した列名と一致しません');
   }
   for (let i = CORE_USER_HEADERS.length; i < USER_HEADERS.length; i++) {
     const header = String(headers[i] || '').trim();
@@ -980,9 +990,8 @@ function completePasswordReset(params) {
     }
 
     const rowNumber = rowIndex + 2;
-    const salt = newOpaqueToken();
-    const passwordHash = derivePasswordHash(password, salt);
-    sheet.getRange(rowNumber, 2, 1, 2).setValues([[salt, passwordHash]]);
+    sheet.getRange(rowNumber, 2).setValue(safeSheetText(password));
+    sheet.getRange(rowNumber, 3).clearContent();
     sheet.getRange(rowNumber, 9, 1, 2).clearContent();
     cache.remove(tokenKey);
     cache.remove(latestTokenKey);
@@ -1005,13 +1014,16 @@ function completeRegistration(params) {
   const name = String(params.name || '').trim();
   const grade = String(params.grade || '').trim();
   const className = String(params.className || '').trim();
+  const showNicknameValue = String(params.showNickname || '').toLowerCase();
   if (password.length < 10 || password.length > 256) {
     throw new Error('パスワードは10文字以上で入力してください');
   }
   if (!nickname || nickname.length > 40 || !name || name.length > 80 ||
-      !grade || grade.length > 40 || !className || className.length > 40) {
-    throw new Error('ニックネーム、名前、学年、クラスを正しく入力してください');
+      !grade || grade.length > 40 || !className || className.length > 40 ||
+      !['true', 'false'].includes(showNicknameValue)) {
+    throw new Error('ニックネーム、名前、学年、クラス、表示設定を正しく入力してください');
   }
+  const showNickname = showNicknameValue === 'true';
   if (!isEmailAllowed(email)) throw new Error('このメールアドレスは登録できません');
 
   const lock = LockService.getScriptLock();
@@ -1022,15 +1034,13 @@ function completeRegistration(params) {
     if (rows.some(row => String(row[0] || '').trim().toLowerCase() === email)) {
       throw new Error('このメールアドレスはすでに登録されています');
     }
-    const salt = newOpaqueToken();
-    const passwordHash = derivePasswordHash(password, salt);
     const sessionToken = newOpaqueToken();
     const expiresAt = new Date(Date.now() + USER_SESSION_TTL * 1000);
     const row = [
-      email, salt, passwordHash, safeSheetText(nickname), safeSheetText(name),
+      email, safeSheetText(password), '', safeSheetText(nickname), safeSheetText(name),
       safeSheetText(grade), safeSheetText(className),
       new Date(), sha256Hex(sessionToken), expiresAt,
-      'none', '', '', false
+      'none', '', '', showNickname
     ];
     sheet.appendRow(row);
     cache.remove('registration_token_' + tokenHash);
@@ -1092,13 +1102,25 @@ function loginUser(emailValue, password, clientInfo) {
       if (String(candidate[0] || '').trim().toLowerCase() === email) rowIndex = index;
     });
     const row = rowIndex < 0 ? null : rows[rowIndex];
-    const salt = row ? String(row[1] || '') : DUMMY_PASSWORD_SALT;
-    const passwordHash = derivePasswordHash(String(password || ''), salt);
-    const hashMatches = constantTimeEquals(
-      row ? String(row[2] || '') : '0'.repeat(64),
+    const storedPassword = row ? String(row[1] || '') : '';
+    const legacyPasswordHash = row ? String(row[2] || '') : '';
+    const suppliedPassword = String(password || '');
+    const passwordHash = derivePasswordHash(
+      suppliedPassword,
+      row && legacyPasswordHash ? storedPassword : DUMMY_PASSWORD_SALT
+    );
+    const legacyHashMatches = constantTimeEquals(
+      legacyPasswordHash || '0'.repeat(64),
       passwordHash
     );
-    if (!row || !hashMatches) {
+    const plainPasswordMatches = constantTimeEquals(
+      storedPassword,
+      safeSheetText(suppliedPassword)
+    ) | constantTimeEquals(storedPassword, suppliedPassword);
+    const passwordMatches = row && (legacyPasswordHash
+      ? legacyHashMatches
+      : storedPassword !== '' && plainPasswordMatches);
+    if (!passwordMatches) {
       throw new Error('メールアドレスまたはパスワードが正しくありません');
     }
 
@@ -1109,7 +1131,13 @@ function loginUser(emailValue, password, clientInfo) {
     }
 
     CacheService.getScriptCache().remove(rateKey);
-    const session = withScriptLock(() => setUserSession(sheet, rowIndex + 2));
+    const session = withScriptLock(() => {
+      if (legacyPasswordHash) {
+        sheet.getRange(rowIndex + 2, 2).setValue(safeSheetText(suppliedPassword));
+        sheet.getRange(rowIndex + 2, 3).clearContent();
+      }
+      return setUserSession(sheet, rowIndex + 2);
+    });
     status = '成功';
     return {
       success: true,
@@ -1183,8 +1211,19 @@ function deleteMyAccount(session, password) {
     if (rowIndex < 0) throw new Error('ログインの有効期限が切れました');
 
     const row = rows[rowIndex];
-    const passwordHash = derivePasswordHash(suppliedPassword, String(row[1] || ''));
-    if (!constantTimeEquals(String(row[2] || ''), passwordHash)) {
+    const legacyPasswordHash = String(row[2] || '');
+    const passwordHash = derivePasswordHash(
+      suppliedPassword,
+      legacyPasswordHash ? String(row[1] || '') : DUMMY_PASSWORD_SALT
+    );
+    const plainPasswordMatches = constantTimeEquals(
+      String(row[1] || ''),
+      safeSheetText(suppliedPassword)
+    ) | constantTimeEquals(String(row[1] || ''), suppliedPassword);
+    const passwordMatches = legacyPasswordHash
+      ? constantTimeEquals(legacyPasswordHash, passwordHash)
+      : String(row[1] || '') !== '' && plainPasswordMatches;
+    if (!passwordMatches) {
       throw new Error('現在のパスワードが正しくありません');
     }
 

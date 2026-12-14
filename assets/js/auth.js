@@ -1,5 +1,20 @@
 (function () {
-  document.documentElement.style.visibility = 'hidden';
+  const authStatus = document.createElement('div');
+  authStatus.setAttribute('role', 'status');
+  authStatus.setAttribute('aria-live', 'polite');
+  authStatus.textContent = 'ログイン状態を確認しています…';
+  authStatus.style.cssText = [
+    'position:fixed',
+    'inset:0',
+    'z-index:10000',
+    'display:grid',
+    'place-items:center',
+    'padding:24px',
+    'background:#f3f6fb',
+    'color:#263445',
+    'font:600 16px/1.5 sans-serif'
+  ].join(';');
+  document.body.appendChild(authStatus);
 
   function appPageUrl(page) {
     const script = document.currentScript ||
@@ -59,16 +74,21 @@
     showSessionControls(result.profile);
     const main = document.getElementById('main-content');
     if (main) main.style.display = '';
-    document.documentElement.style.visibility = '';
+    authStatus.remove();
     window.dispatchEvent(new CustomEvent('kosamura:authenticated', {
       detail: { profile: result.profile }
     }));
   }
 
   requireLogin().catch(error => {
-    if (/停止/.test(String(error && error.message || ''))) {
-      sessionStorage.setItem('kosamura_login_notice', error.message);
-    }
+    const message = String(error && error.message || '');
+    sessionStorage.setItem(
+      'kosamura_login_notice',
+      /停止/.test(message)
+        ? message
+        : 'ログイン状態を確認できませんでした。再度ログインしてください。'
+    );
+    authStatus.textContent = 'ログイン画面へ移動しています…';
     const accountUrl = accountPageUrl();
     const next = window.location.pathname + window.location.search + window.location.hash;
     accountUrl.searchParams.set('next', next);
