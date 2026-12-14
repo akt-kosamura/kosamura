@@ -1,511 +1,291 @@
-// GAS運用時と同じAPIクライアントライブラリ
 class KosamuraAPI {
   constructor(baseURL = null) {
-    // ベースURLを動的に決定
-    // 優先順位:
-    // 1) コンストラクタ引数 (baseURL)
-    // 2) window.KOSAMURA_API_BASE_URL（HTML側で設定可能）
-    // 3) meta[name="kosamura-api-base"] の content 属性
-    // 4) フォールバックでハードコードされたデフォルトURL
-    if (baseURL) {
-      this.baseURL = baseURL;
-      return;
-    }
-
-    // 2) window global
-    try {
-      if (typeof window !== 'undefined' && window.KOSAMURA_API_BASE_URL) {
-        this.baseURL = window.KOSAMURA_API_BASE_URL;
-        return;
-      }
-    } catch (e) {
-      // ignore
-    }
-
-    // 3) meta tag
-    try {
-      if (typeof document !== 'undefined') {
-        const m = document.querySelector('meta[name="kosamura-api-base"]');
-        if (m && m.content) {
-          this.baseURL = m.content;
-          return;
-        }
-      }
-    } catch (e) {
-      // ignore
-    }
-
-    // 4) フォールバック（既存の直書きURL）
-    this.baseURL = 'https://script.google.com/macros/s/AKfycbwEAhdiJOtbf44ifY-BoAFhLI7eQl_uIJKm9NDTexoWZD7U8l-7wsrT9ufRCZ9d8lZf/exec';
+    const meta = typeof document !== 'undefined'
+      ? document.querySelector('meta[name="kosamura-api-base"]')
+      : null;
+    this.baseURL = baseURL ||
+      (typeof window !== 'undefined' && window.KOSAMURA_API_BASE_URL) ||
+      (meta && meta.content) ||
+      'https://script.google.com/macros/s/AKfycbzS-uZ4c1OMBcCSq38G1Vx7a04BO3R7n7SLRJNVGSRS4AcjuYlDPSzTYDhMbpVebAnJ/exec';
   }
 
-  // データ取得（GAS運用時と同じ）
+  get sessionToken() {
+    return localStorage.getItem('kosamura_session_token') || '';
+  }
+
+  get adminToken() {
+    return localStorage.getItem('kosamura_admin_token') || '';
+  }
+
+  async _post(functionName, fields = {}, options = {}) {
+    const body = new FormData();
+    body.append('function', functionName);
+    if (options.auth !== false && this.sessionToken) {
+      body.append('sessionToken', this.sessionToken);
+    }
+    if (options.adminToken) body.append('adminToken', this.adminToken);
+    Object.keys(fields).forEach(key => {
+      const value = fields[key];
+      body.append(key, value !== null && typeof value === 'object'
+        ? JSON.stringify(value)
+        : String(value === undefined || value === null ? '' : value));
+    });
+
+    const response = await fetch(this.baseURL, { method: 'POST', body });
+    let result;
+    try {
+      result = await response.json();
+    } catch (error) {
+      throw new Error('サーバーから正しい応答を受け取れませんでした');
+    }
+    if (!response.ok || result.error) {
+      throw new Error(result.error || `通信に失敗しました (${response.status})`);
+    }
+    return result;
+  }
+
+  async requestRegistration(email) {
+    return this._post('requestRegistration', { email }, { auth: false });
+  }
+
+  async completeRegistration(details) {
+    const result = await this._post('completeRegistration', details, { auth: false });
+    this._clearVoteState();
+    return result;
+  }
+
+  async login(email, password) {
+    const result = await this._post('login', { email, password }, { auth: false });
+    this._clearVoteState();
+    return result;
+  }
+
+  _clearVoteState() {
+    for (let index = localStorage.length - 1; index >= 0; index--) {
+      const key = localStorage.key(index);
+      if (key && key.indexOf('vote_') === 0) localStorage.removeItem(key);
+    }
+  }
+
+  async verifySession() {
+    if (!this.sessionToken) throw new Error('ログインが必要です');
+    return this._post('verifySession');
+  }
+
+  async logout() {
+    let logoutError;
+    try {
+      if (this.sessionToken && this.adminToken) {
+        try {
+          await this._post('adminLogout', {}, { adminToken: true });
+        } catch (error) {
+          logoutError = error;
+        }
+      }
+      if (this.sessionToken) {
+        try {
+          await this._post('logout');
+        } catch (error) {
+          logoutError = logoutError || error;
+        }
+      }
+    } finally {
+      localStorage.removeItem('kosamura_session_token');
+      localStorage.removeItem('kosamura_user_profile');
+      localStorage.removeItem('kosamura_admin_token');
+      localStorage.removeItem('admin_auth');
+    }
+    if (logoutError) throw logoutError;
+  }
+
   async getData() {
-    try {
-      // タイムアウト設定（25秒）
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 25000);
-      
-      const response = await fetch(`${this.baseURL}?function=getData`, {
-        signal: controller.signal
-      });
-      
-      clearTimeout(timeoutId);
-      
-      if (!response.ok) throw new Error('データ取得に失敗しました');
-      const result = await response.json();
-      // GASの戻り値形式に合わせる（直接データ配列を返す）
-      return result.result || result || [];
-    } catch (error) {
-      console.error('getData error:', error);
-      if (error.name === 'AbortError') {
-        throw new Error('タイムアウト: データの取得に時間がかかりすぎています');
-      }
-      return [];
-    }
+    const response = await this._post('getData', {}, { adminToken: true });
+    if (!Array.isArray(response.result)) throw new Error('投稿データの形式が正しくありません');
+    return response.result;
   }
 
-  // ファイルアップロード（GAS運用時と同じ）
-  async uploadFileAndRecord(grade, year, type, subject, stream, contentType, fileFormat, comment, adminPassword, filename, base64, deviceInfo, fileSizeMB) {
-    try {
-      // GASのdoPost関数が期待する形式でURLパラメータを作成
-      const params = new URLSearchParams();
-      params.append('function', 'uploadFileAndRecord');
-      params.append('grade', grade);
-      params.append('year', year);
-      params.append('type', type);
-      params.append('subject', subject);
-      params.append('stream', stream);
-      params.append('contentType', contentType);
-      params.append('fileFormat', fileFormat);
-      params.append('comment', comment);
-      params.append('adminPassword', adminPassword || '');
-      params.append('fileSizeMB', fileSizeMB);
-      params.append('deviceInfo', JSON.stringify(deviceInfo));
-      params.append('filename', filename);
-      
-      // Base64エンコードされたファイルデータをリクエストボディとして送信
-      const response = await fetch(`${this.baseURL}?${params.toString()}`, {
-        method: 'POST',
-        body: base64,
-        headers: {
-          'Content-Type': 'text/plain'
-        }
-      });
-      
-      if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(`アップロードに失敗しました: ${errorText}`);
-      }
-      
-      const result = await response.json();
-      
-      // GASの戻り値形式に合わせる（直接URL文字列を返す）
-      if (result.error) {
-        throw new Error(result.error);
-      }
-      
-      // resultが直接URL文字列の場合と、result.urlの場合の両方に対応
-      return result.url || result || '';
-    } catch (error) {
-      console.error('uploadFileAndRecord error:', error);
-      throw error;
-    }
+  async getStats() {
+    const response = await this._post('getStats');
+    if (!response.result) throw new Error('統計情報を取得できませんでした');
+    return response.result;
   }
 
-  // いいね増加（GAS運用時と同じ）
-  async like(id) {
-    try {
-      const formData = new FormData();
-      formData.append('id', id);
-
-      const response = await fetch(`${this.baseURL}?function=like`, {
-        method: 'POST',
-        body: formData
-      });
-      if (!response.ok) throw new Error('いいねの処理に失敗しました');
-      const result = await response.json();
-      // GASの戻り値形式に合わせる（直接数値を返す）
-      return result.result || result || 0;
-    } catch (error) {
-      // like error
-      console.error('like error:', error);
-      throw error;
+  async uploadFileAndRecord(
+    grade, year, type, subject, stream, contentType, fileFormat, comment,
+    filename, base64, deviceInfo
+  ) {
+    const body = new FormData();
+    const fields = {
+      function: 'uploadFileAndRecord',
+      sessionToken: this.sessionToken,
+      grade: grade || '',
+      year: year || '',
+      type: type || '',
+      subject: subject || '',
+      stream: stream || '',
+      contentType: contentType || '',
+      fileFormat: fileFormat || '',
+      comment: comment || '',
+      filename: filename || '',
+      deviceInfo: JSON.stringify(deviceInfo || {}),
+      base64: base64 || ''
+    };
+    Object.keys(fields).forEach(key => body.append(key, fields[key]));
+    const response = await fetch(this.baseURL, {
+      method: 'POST',
+      body
+    });
+    const result = await response.json();
+    if (!response.ok || result.error) {
+      throw new Error(result.error || 'アップロードに失敗しました');
     }
+    const postId = Number(result.id);
+    if (!Number.isSafeInteger(postId) || postId < 1) {
+      throw new Error('アップロードした投稿IDを取得できませんでした');
+    }
+    return postId;
   }
 
-  // いいね取り消し（GAS運用時と同じ）
-  async unlike(id) {
-    try {
-      const formData = new FormData();
-      formData.append('id', id);
-
-      const response = await fetch(`${this.baseURL}?function=unlike`, {
-        method: 'POST',
-        body: formData
-      });
-      if (!response.ok) throw new Error('いいね取り消しに失敗しました');
-      const result = await response.json();
-      // GASの戻り値形式に合わせる（直接数値を返す）
-      return result.result || result || 0;
-    } catch (error) {
-      // unlike error
-      console.error('unlike error:', error);
-      throw error;
-    }
+  async _countAction(action, id) {
+    const response = await this._post(action, { id });
+    if (typeof response.result !== 'number') throw new Error('評価を更新できませんでした');
+    return response.result;
   }
 
-  // バッド増加（GAS運用時と同じ）
-  async bad(id) {
-    try {
-      const formData = new FormData();
-      formData.append('id', id);
+  like(id) { return this._countAction('like', id); }
+  unlike(id) { return this._countAction('unlike', id); }
+  bad(id) { return this._countAction('bad', id); }
+  unbad(id) { return this._countAction('unbad', id); }
 
-      const response = await fetch(`${this.baseURL}?function=bad`, {
-        method: 'POST',
-        body: formData
-      });
-      if (!response.ok) throw new Error('バッドの処理に失敗しました');
-      const result = await response.json();
-      // GASの戻り値形式に合わせる（直接数値を返す）
-      return result.result || result || 0;
-    } catch (error) {
-      // bad error
-      console.error('bad error:', error);
-      throw error;
-    }
-  }
-
-  // バッド取り消し（GAS運用時と同じ）
-  async unbad(id) {
-    try {
-      const formData = new FormData();
-      formData.append('id', id);
-
-      const response = await fetch(`${this.baseURL}?function=unbad`, {
-        method: 'POST',
-        body: formData
-      });
-      if (!response.ok) throw new Error('バッド取り消しに失敗しました');
-      const result = await response.json();
-      // GASの戻り値形式に合わせる（直接数値を返す）
-      return result.result || result || 0;
-    } catch (error) {
-      // unbad error
-      console.error('unbad error:', error);
-      throw error;
-    }
-  }
-
-  // 管理者認証（GAS運用時と同じ）
   async checkAdminPassword(password) {
-    try {
-      const formData = new FormData();
-      formData.append('password', password);
+    const response = await this._post('adminLogin', { password });
+    if (!response.adminToken) throw new Error('管理者ログインに失敗しました');
+    localStorage.setItem('kosamura_admin_token', response.adminToken);
+    localStorage.setItem('admin_auth', 'ok');
+    return true;
+  }
 
-      const response = await fetch(`${this.baseURL}?function=checkAdminPassword`, {
-        method: 'POST',
-        body: formData
-      });
-      if (!response.ok) throw new Error('認証に失敗しました');
-      const result = await response.json();
-      return result.result === 'ok';
+  async verifyAdminSession() {
+    if (!this.adminToken) return false;
+    try {
+      const response = await this._post('verifyAdminSession', {}, { adminToken: true });
+      if (!response.isAdmin) this.adminLogoutLocal();
+      return response.isAdmin === true;
     } catch (error) {
-      // admin auth error
-      console.error('checkAdminPassword error:', error);
+      this.adminLogoutLocal();
       return false;
     }
   }
 
-  // 投稿削除（GAS運用時と同じ）
+  async adminLogout() {
+    try {
+      if (this.sessionToken && this.adminToken) {
+        await this._post('adminLogout', {}, { adminToken: true });
+      }
+    } finally {
+      this.adminLogoutLocal();
+    }
+  }
+
+  adminLogoutLocal() {
+    localStorage.removeItem('kosamura_admin_token');
+    localStorage.removeItem('admin_auth');
+  }
+
   async deletePost(id) {
-    try {
-      const formData = new FormData();
-      formData.append('id', id);
-
-      const response = await fetch(`${this.baseURL}?function=deletePost`, {
-        method: 'POST',
-        body: formData
-      });
-      if (!response.ok) throw new Error('削除に失敗しました');
-      return await response.json();
-    } catch (error) {
-      console.error('deletePost error:', error);
-      throw error;
-    }
+    const response = await this._post('deletePost', { id }, { adminToken: true });
+    if (response.success !== true) throw new Error('投稿が見つからないか、削除権限がありません');
+    return response;
   }
 
-  // 投稿更新（GAS運用時と同じ）
   async updatePost(postData) {
-    try {
-      const formData = new FormData();
-      formData.append('postData', JSON.stringify(postData));
-
-      const response = await fetch(`${this.baseURL}?function=updatePost`, {
-        method: 'POST',
-        body: formData
-      });
-      if (!response.ok) throw new Error('更新に失敗しました');
-      return await response.json();
-    } catch (error) {
-      console.error('updatePost error:', error);
-      throw error;
-    }
+    const response = await this._post('updatePost', {
+      postData
+    }, { adminToken: true });
+    if (response.result !== 'ok') throw new Error(response.result || '更新に失敗しました');
+    return response.result;
   }
 
-  // 複数投稿削除（GAS運用時と同じ）
   async deletePostsBulk(ids) {
-    try {
-      const formData = new FormData();
-      formData.append('ids', JSON.stringify(ids));
-
-      const response = await fetch(`${this.baseURL}?function=deletePostsBulk`, {
-        method: 'POST',
-        body: formData
-      });
-      if (!response.ok) throw new Error('一括削除に失敗しました');
-      return await response.json();
-    } catch (error) {
-      console.error('deletePostsBulk error:', error);
-      throw error;
-    }
+    const response = await this._post('deletePostsBulk', {
+      ids
+    }, { adminToken: true });
+    if (response.success !== true) throw new Error('一括削除に失敗しました');
+    return response;
   }
 
-  // 統計情報取得（GAS運用時と同じ）
-  async getStats() {
-    try {
-      const response = await fetch(`${this.baseURL}?function=getStats`);
-      if (!response.ok) throw new Error('統計情報の取得に失敗しました');
-      const result = await response.json();
-      return result.result || result || { totalPosts: 0, totalLikes: 0, activeUsers: 0 };
-    } catch (error) {
-      console.error('getStats error:', error);
-      return { totalPosts: 0, totalLikes: 0, activeUsers: 0 };
-    }
-  }
-
-  // アクセス数を増加（GAS運用時と同じ）
   async incrementAccessCount() {
-    try {
-      // localStorageで3時間制限をチェック
-      const lastAccessKey = 'kosamura_last_access';
-      const now = Date.now();
-      const threeHoursInMs = 3 * 60 * 60 * 1000; // 3時間をミリ秒で
-      
-      const lastAccess = localStorage.getItem(lastAccessKey);
-      
-      if (lastAccess) {
-        const timeDiff = now - parseInt(lastAccess);
-        if (timeDiff < threeHoursInMs) {
-          return 0; // 3時間以内の場合は増加しない
-        }
-      }
-      
-      // IPアドレスを取得（簡易的な方法）
-      const ipResponse = await fetch('https://api.ipify.org?format=json');
-      const ipData = await ipResponse.json();
-      const ipAddress = ipData.ip;
-      
-      const formData = new FormData();
-      formData.append('function', 'incrementAccessCount');
-      formData.append('ipAddress', ipAddress);
-      formData.append('userAgent', navigator.userAgent);
-      formData.append('clientTimestamp', now.toString());
-      
-      const response = await fetch(`${this.baseURL}`, {
-        method: 'POST',
-        body: formData
-      });
-      
-      if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error('アクセス数の更新に失敗しました');
-      }
-      
-      const result = await response.json();
-      
-      // レスポンス形式を確認して適切に処理
-      let accessCount;
-      if (result.result && result.result.accessCount !== undefined) {
-        accessCount = result.result.accessCount;
-      } else if (result.accessCount !== undefined) {
-        accessCount = result.accessCount;
-      } else {
-        accessCount = 0;
-      }
-      
-      // 成功した場合、localStorageにアクセス時刻を記録
-      if (accessCount > 0) {
-        localStorage.setItem(lastAccessKey, now.toString());
-      }
-      
-      return accessCount;
-    } catch (error) {
-      console.error('incrementAccessCount error:', error);
-      return 0;
-    }
+    const lastAccessKey = 'kosamura_last_access';
+    const now = Date.now();
+    const lastAccess = Number(localStorage.getItem(lastAccessKey) || 0);
+    if (lastAccess && now - lastAccess < 3 * 60 * 60 * 1000) return 0;
+    const response = await this._post('incrementAccessCount', {
+      userAgent: navigator.userAgent,
+      clientTimestamp: String(now)
+    });
+    const count = Number(response.result && response.result.accessCount);
+    if (count > 0) localStorage.setItem(lastAccessKey, String(now));
+    return count;
   }
 
-  // 広告視聴後に一時的なアクセストークンを取得
   async getTemporaryAccessToken(fileId) {
-    try {
-      const formData = new FormData();
-      formData.append('fileId', fileId);
-
-      const response = await fetch(`${this.baseURL}?function=getTemporaryAccessToken`, {
-        method: 'POST',
-        body: formData
-      });
-      if (!response.ok) throw new Error('アクセストークンの取得に失敗しました');
-      const result = await response.json();
-      return result.token || result || '';
-    } catch (error) {
-      console.error('getTemporaryAccessToken error:', error);
-      throw error;
-    }
+    const response = await this._post('getTemporaryAccessToken', { fileId });
+    if (!response.token) throw new Error('アクセストークンを取得できませんでした');
+    return response.token;
   }
 
-  // トークンを使用してファイルにアクセス
   async accessFileWithToken(fileId, token) {
-    try {
-      const response = await fetch(`${this.baseURL}?function=accessFileWithToken&fileId=${fileId}&token=${token}`);
-      if (!response.ok) throw new Error('ファイルアクセスに失敗しました');
-      return response;
-    } catch (error) {
-      console.error('accessFileWithToken error:', error);
-      throw error;
+    const body = new FormData();
+    body.append('function', 'accessFileWithToken');
+    body.append('sessionToken', this.sessionToken);
+    body.append('fileId', fileId);
+    body.append('token', token);
+    const response = await fetch(this.baseURL, { method: 'POST', body });
+    if (!response.ok) throw new Error('ファイルアクセスに失敗しました');
+    const result = await response.json();
+    if (result.error || !result.data) {
+      throw new Error(result.error || 'ファイルを取得できませんでした');
     }
+    return result;
   }
 
-  // 認証データ取得（新規追加）
-  async getAuthData() {
+  async openFileInNewTab(fileId) {
+    const popup = window.open('about:blank', '_blank');
+    if (!popup) throw new Error('ポップアップがブロックされました');
+    popup.opener = null;
     try {
-      // getAuthData start
-      const response = await fetch(`${this.baseURL}?function=getAuthData`);
-      
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error('getAuthData http error', response.status, errorText);
-        throw new Error(`認証データの取得に失敗: ${response.status} ${errorText}`);
-      }
-      
-      const result = await response.json();
-      // getAuthData received
-      
-      // レスポンスの形式を確認
-      if (result && result.password && result.correctSentences && result.incorrectSentences) {
-        return result;
-      } else if (result && result.result && result.result.password && result.result.correctSentences && result.result.incorrectSentences) {
-        return result.result;
-      } else {
-        console.warn('getAuthData invalid format');
-        throw new Error('認証データの形式が正しくない');
-      }
+      const token = await this.getTemporaryAccessToken(fileId);
+      const result = await this.accessFileWithToken(fileId, token);
+      const binary = atob(result.data);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      const blob = new Blob([bytes], { type: result.contentType || 'application/octet-stream' });
+      const blobUrl = URL.createObjectURL(blob);
+      popup.location.replace(blobUrl);
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
     } catch (error) {
-      console.error('getAuthData error:', error);
+      popup.close();
       throw error;
     }
   }
 }
 
-// グローバルインスタンスを作成
 window.kosamuraAPI = new KosamuraAPI();
 
-// Google Apps Script互換性レイヤー（GAS運用時と同じ）
 window.google = {
   script: {
     run: {
-      getData: function() {
-        return new Promise((resolve) => {
-          kosamuraAPI.getData()
-            .then(data => resolve(data))
-            .catch(() => resolve([]));
-        });
-      },
-      
-      uploadFileAndRecord: function(grade, year, type, subject, stream, contentType, fileFormat, comment, filename, base64, deviceInfo, fileSizeMB) {
-        return new Promise((resolve, reject) => {
-      kosamuraAPI.uploadFileAndRecord(grade, year, type, subject, stream, contentType, fileFormat, comment, adminPassword, filename, base64, deviceInfo, fileSizeMB)
-            .then(url => resolve(url))
-            .catch(error => reject(error));
-        });
-      },
-      
-      like: function(id) {
-        return new Promise((resolve) => {
-          kosamuraAPI.like(id)
-            .then(result => resolve(result))
-            .catch(() => resolve(0));
-        });
-      },
-      
-      unlike: function(id) {
-        return new Promise((resolve) => {
-          kosamuraAPI.unlike(id)
-            .then(result => resolve(result))
-            .catch(() => resolve(0));
-        });
-      },
-      
-      bad: function(id) {
-        return new Promise((resolve) => {
-          kosamuraAPI.bad(id)
-            .then(result => resolve(result))
-            .catch(() => resolve(0));
-        });
-      },
-      
-      unbad: function(id) {
-        return new Promise((resolve) => {
-          kosamuraAPI.unbad(id)
-            .then(result => resolve(result))
-            .catch(() => resolve(0));
-        });
-      },
-      
-      checkAdminPassword: function(password) {
-        return new Promise((resolve) => {
-          kosamuraAPI.checkAdminPassword(password)
-            .then(result => {
-              // GAS運用時と同じlocalStorage管理
-              if (result) {
-                localStorage.setItem('admin_auth', 'ok');
-                resolve('ok');
-              } else {
-                resolve('ng');
-              }
-            })
-            .catch(() => resolve('ng'));
-        });
-      },
-      
-      deletePost: function(id) {
-        kosamuraAPI.deletePost(id).catch(console.error);
-      },
-      
-      updatePost: function(postData) {
-        kosamuraAPI.updatePost(postData).catch(console.error);
-      },
-      
-      deletePostsBulk: function(ids) {
-        kosamuraAPI.deletePostsBulk(ids).catch(console.error);
-      },
-      
-      getStats: function() {
-        return new Promise((resolve) => {
-          kosamuraAPI.getStats()
-            .then(stats => resolve(stats))
-            .catch(() => resolve({ totalPosts: 0, totalLikes: 0, activeUsers: 0 }));
-        });
-      },
-      
-      incrementAccessCount: function() {
-        return new Promise((resolve) => {
-          kosamuraAPI.incrementAccessCount()
-            .then(count => resolve(count))
-            .catch(() => resolve(0));
-        });
-      }
+      getData: () => window.kosamuraAPI.getData(),
+      uploadFileAndRecord: (...args) => window.kosamuraAPI.uploadFileAndRecord(...args),
+      like: id => window.kosamuraAPI.like(id),
+      unlike: id => window.kosamuraAPI.unlike(id),
+      bad: id => window.kosamuraAPI.bad(id),
+      unbad: id => window.kosamuraAPI.unbad(id),
+      deletePost: id => window.kosamuraAPI.deletePost(id),
+      updatePost: data => window.kosamuraAPI.updatePost(data),
+      deletePostsBulk: ids => window.kosamuraAPI.deletePostsBulk(ids),
+      getStats: () => window.kosamuraAPI.getStats(),
+      incrementAccessCount: () => window.kosamuraAPI.incrementAccessCount()
     }
   }
-}; 
+};

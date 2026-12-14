@@ -1,0 +1,1273 @@
+// Code.gs for 考査村
+
+/**
+ * Webアプリケーションのエントリーポイント（GETリクエスト）
+ * @param {Object} e - イベントオブジェクト
+ * @return {ContentService} レスポンス
+ */
+function doGet(e) {
+  return jsonResponse({ error: 'POSTリクエストが必要です' });
+}
+
+// アップロード先フォルダのID（環境変数から取得）
+let FOLDER_ID = PropertiesService.getScriptProperties().getProperty('FOLDER_ID');
+let SPREADSHEET_ID = PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID');
+
+const SHEET_NAME = 'シート1';
+const APP_BASE_URL = 'https://akt-kosamura.github.io/kosamura';
+const REGISTRATION_TOKEN_TTL = 900;
+const USER_SESSION_TTL = 21600;
+const PASSWORD_HASH_ROUNDS = 10000;
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+const DUMMY_PASSWORD_SALT = 'kosamura-login-timing-salt-v1';
+const USER_HEADERS = [
+  'Email', 'Password Salt', 'Password Hash', 'Nickname', 'Name',
+  'Grade', 'Class', 'Created At', 'Session Token Hash', 'Session Expires At'
+];
+const VOTE_HEADERS = ['Post ID', 'User Hash', 'Vote'];
+
+// キャッシュ設定
+const CACHE_DURATION = 300; // 5分間キャッシュ
+const CACHE_KEY_DATA = 'kosamura_data_cache_v2';
+
+function withScriptLock(callback) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    return callback();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function safeSheetText(value) {
+  const text = String(value == null ? '' : value);
+  return /^\s*[=+\-@]/.test(text) ? "'" + text : text;
+}
+
+/**
+ * シートのU1（管理者パスワード列ヘッダー）を自動でセットする
+ * 空の場合は '管理者パスワード' を設定する（手動でやる必要をなくす）
+ */
+function ensureAdminPasswordHeader() {
+  try {
+    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    const sheet = ss.getSheetByName(SHEET_NAME);
+    if (!sheet) return;
+    const header = sheet.getRange(1, 21).getValue();
+    if (!header || String(header).trim() === '') {
+      sheet.getRange(1, 21).setValue('管理者パスワード');
+    }
+  } catch (err) {
+    Logger.log('ensureAdminPasswordHeader failed: ' +
+      String(err && err.message || err));
+  }
+}
+
+/**
+ * 環境変数の設定を確認・表示する関数
+ */
+function checkEnvironmentVariables() {
+  const folderId = PropertiesService.getScriptProperties().getProperty('FOLDER_ID');
+  const spreadsheetId = PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID');
+  return {
+    folderConfigured: !!folderId,
+    spreadsheetConfigured: !!spreadsheetId
+  };
+}
+
+// トークン管理設定
+const TOKEN_DURATION = 300; // 5分間有効
+const TOKEN_CACHE_PREFIX = 'access_token_';
+const ACCESS_COUNT_TTL = 10800;
+
+function jsonResponse(value) {
+  return ContentService.createTextOutput(JSON.stringify(value))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function requireSpreadsheetId() {
+  if (!SPREADSHEET_ID) throw new Error('SPREADSHEET_IDが設定されていません');
+  return SpreadsheetApp.openById(SPREADSHEET_ID);
+}
+
+function requireFolderId() {
+  if (!FOLDER_ID) throw new Error('FOLDER_IDが設定されていません');
+  return DriveApp.getFolderById(FOLDER_ID);
+}
+
+/**
+ * ファイルアップロード＆メタ情報記録
+ * @param {string} grade        学年
+ * @param {string} year         年度
+ * @param {string} type         種類
+ * @param {string} subject      科目
+ * @param {string} stream       文理区分
+ * @param {string} contentType  内容タイプ（問題＆解説等）
+ * @param {string} fileFormat   ファイル形式（PDF）
+ * @param {string} comment      コメント
+ * @param {string} filename     元ファイル名
+ * @param {string} base64       ファイル本体の Base64
+ * @param {Object} deviceInfo   デバイス情報
+ * @return {number} 作成した投稿ID
+ */
+function uploadFileAndRecord(
+  grade = '', year = '', type = '', subject = '', stream = '',
+  contentType = '', fileFormat = '', comment = '',
+  filename = '', base64 = '', deviceInfo = {}, ownerEmail = ''
+) {
+  let file = null;
+  let rowCreated = false;
+  try {
+    const encoded = String(base64 || '').trim();
+    const fileName = String(filename || '').split(/[\\/]/).pop();
+    const extension = fileName && fileName.indexOf('.') >= 0
+      ? fileName.split('.').pop().toLowerCase()
+      : '';
+    if (extension !== 'pdf') throw new Error('PDFファイルのみアップロードできます');
+    if (!encoded) throw new Error('アップロードデータがありません');
+    if (encoded.length > Math.ceil(MAX_UPLOAD_BYTES / 3) * 4 + 4) {
+      throw new Error('ファイルサイズは10 MB以下にしてください');
+    }
+    if (!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(encoded)) {
+      throw new Error('ファイルデータの形式が正しくありません');
+    }
+
+    const decoded = Utilities.base64Decode(encoded);
+    if (!decoded.length || decoded.length > MAX_UPLOAD_BYTES) {
+      throw new Error('ファイルサイズは10 MB以下にしてください');
+    }
+    const pdfHeader = Utilities.newBlob(decoded)
+      .getDataAsString('ISO-8859-1')
+      .slice(0, 1024);
+    if (pdfHeader.indexOf('%PDF-') < 0) throw new Error('有効なPDFファイルではありません');
+
+    const nameParts = [grade, year, type, subject, stream, contentType]
+      .map(value => String(value || '').replace(/[\\/:*?"<>|\r\n]/g, '_').slice(0, 80));
+    const newFileName = nameParts.join('_') + '.pdf';
+    const actualFileSizeMB = decoded.length / (1024 * 1024);
+    const folder = requireFolderId();
+    file = folder.createFile(Utilities.newBlob(decoded, 'application/pdf', newFileName));
+    file.setSharing(DriveApp.Access.PRIVATE, DriveApp.Permission.NONE);
+
+    try {
+      Drive.Files.update({
+        viewersCanCopyContent: false,
+        copyRequiresWriterPermission: true
+      }, file.getId());
+    } catch (securityError) {
+      Logger.log('Drive API restrictions failed: ' + String(securityError && securityError.message || securityError));
+    }
+
+    const url = file.getUrl();
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const currentMonth = String(now.getMonth() + 1).padStart(2, '0');
+    const currentDay = String(now.getDate()).padStart(2, '0');
+    const currentHours = String(now.getHours()).padStart(2, '0');
+    const currentMinutes = String(now.getMinutes()).padStart(2, '0');
+    const currentSeconds = String(now.getSeconds()).padStart(2, '0');
+    const uploadDateStr = `${currentYear}/${currentMonth}/${currentDay} ${currentHours}:${currentMinutes}:${currentSeconds}`;
+
+    const id = withScriptLock(() => {
+      const sheet = requireSpreadsheetId().getSheetByName(SHEET_NAME);
+      if (!sheet) throw new Error(SHEET_NAME + ' が見つかりません');
+      ensurePostOwnerHeader(sheet);
+      const lastRow = sheet.getLastRow();
+      const idRows = lastRow < 2 ? [] : sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+      const maxId = idRows.reduce((max, row) => Math.max(max, Number(row[0]) || 0), 0);
+      const nextId = maxId + 1;
+      const device = deviceInfo && typeof deviceInfo === 'object' ? deviceInfo : {};
+      const rowData = [
+        nextId,
+        safeSheetText(grade),
+        safeSheetText(year),
+        safeSheetText(type),
+        safeSheetText(subject),
+        safeSheetText(stream),
+        safeSheetText(contentType),
+        'PDF',
+        safeSheetText(comment),
+        safeSheetText(url),
+        uploadDateStr,
+        0,
+        0,
+        safeSheetText(device.publicIP || 'Unknown'),
+        safeSheetText(device.privateIP || 'Unknown'),
+        safeSheetText(device.userAgent || 'Unknown'),
+        safeSheetText(device.platform || 'Unknown'),
+        safeSheetText(device.screenWidth && device.screenHeight
+          ? `${device.screenWidth}x${device.screenHeight}` : 'Unknown'),
+        safeSheetText(device.windowWidth && device.windowHeight
+          ? `${device.windowWidth}x${device.windowHeight}` : 'Unknown'),
+        actualFileSizeMB,
+        '',
+        safeSheetText(String(ownerEmail || '').trim().toLowerCase())
+      ];
+      sheet.appendRow(rowData);
+      rowCreated = true;
+      try {
+        clearDataCache();
+      } catch (cacheError) {
+        Logger.log('Upload cache invalidation failed: ' + String(cacheError && cacheError.message || cacheError));
+      }
+      return nextId;
+    });
+
+    sendNewPostNotification(id, grade, year, type, subject, stream, contentType, 'PDF', comment, url, uploadDateStr, deviceInfo, actualFileSizeMB);
+    return id;
+  } catch (error) {
+    if (file && !rowCreated) {
+      try {
+        file.setTrashed(true);
+      } catch (cleanupError) {
+        Logger.log('Failed to clean up incomplete upload: ' + String(cleanupError && cleanupError.message || cleanupError));
+      }
+    }
+    Logger.log('uploadFileAndRecord failed: ' + String(error && error.message || error));
+    throw error;
+  }
+}
+
+/**
+ * 新しい投稿の通知メールを送信
+ */
+function sendNewPostNotification(id, grade, year, type, subject, stream, contentType, fileFormat, comment, url, uploadDate, deviceInfo, fileSizeMB) {
+  try {
+    // デバイス情報を解析（安全チェック付き）
+    const userAgent = (deviceInfo && deviceInfo.userAgent) || 'Unknown';
+    const platform = (deviceInfo && deviceInfo.platform) || 'Unknown';
+    const screenInfo = (deviceInfo && deviceInfo.screenWidth && deviceInfo.screenHeight) ? 
+      `${deviceInfo.screenWidth}x${deviceInfo.screenHeight}` : 'Unknown';
+    const windowInfo = (deviceInfo && deviceInfo.windowWidth && deviceInfo.windowHeight) ? 
+      `${deviceInfo.windowWidth}x${deviceInfo.windowHeight}` : 'Unknown';
+    const publicIP = (deviceInfo && deviceInfo.publicIP) || 'Unknown';
+    const privateIP = (deviceInfo && deviceInfo.privateIP) || 'Unknown';
+    
+    // メール本文を作成
+    const subjectLine = `【考査村】新しい投稿が追加されました (ID: ${id})`;
+    
+    let body = `新しい投稿が考査村に追加されました。
+
+【投稿詳細】
+ID: ${id}
+学年: ${grade}
+年度: ${year}
+種類: ${type}
+科目: ${subject}
+文理区分: ${stream}
+内容: ${contentType}
+      ファイル形式: ${fileFormat}
+      ファイルサイズ: ${fileSizeMB} MB
+      コメント: ${comment || 'なし'}
+      アップロード日時: ${uploadDate}
+      ファイルURL: ${url}
+
+【デバイス情報】
+公開IPアドレス: ${publicIP}
+プライベートIPアドレス: ${privateIP}
+User-Agent: ${userAgent}
+プラットフォーム: ${platform}
+画面解像度: ${screenInfo}
+ウィンドウサイズ: ${windowInfo}
+
+---
+このメールは考査村の自動通知システムから送信されています。
+`;
+
+    // メール送信
+    GmailApp.sendEmail(
+      'kosamura.akita@gmail.com',
+      subjectLine,
+      body
+    );
+    
+    Logger.log('新規投稿通知メールを送信しました: ID=' + id);
+    
+  } catch (error) {
+    Logger.log('新規投稿通知メールの送信に失敗しました: ' +
+      String(error && error.message || error));
+    // メール送信が失敗してもアップロード処理は続行
+  }
+}
+
+/**
+ * データ取得（キャッシュ対応）
+ */
+function getData() {
+  throw new Error('getDataには認証済みユーザー情報が必要です');
+}
+
+function getAuthenticatedData(userEmail, isAdmin) {
+  const sheet = requireSpreadsheetId().getSheetByName(SHEET_NAME);
+  if (!sheet) throw new Error(SHEET_NAME + ' が見つかりません');
+  ensurePostOwnerHeader(sheet);
+  clearLegacyPostPasswords(sheet);
+
+  const cache = CacheService.getScriptCache();
+  let records = null;
+  try {
+    const cachedData = cache.get(CACHE_KEY_DATA);
+    if (cachedData) {
+      const parsed = JSON.parse(cachedData);
+      if (Array.isArray(parsed)) records = parsed;
+      else throw new Error('Cached post data has an invalid shape');
+    }
+  } catch (cacheError) {
+    Logger.log('Post data cache read failed: ' + String(cacheError && cacheError.message || cacheError));
+    try {
+      cache.remove(CACHE_KEY_DATA);
+    } catch (removeError) {
+      Logger.log('Post data cache removal failed: ' + String(removeError && removeError.message || removeError));
+    }
+  }
+
+  if (!records) {
+    const lastRow = sheet.getLastRow();
+    const data = lastRow < 2 ? [] : sheet.getRange(2, 1, lastRow - 1, 22).getValues();
+    records = data.map((row, index) => ({
+      id: Number(row[0]) || (index + 1),
+      grade: String(row[1] || ''),
+      year: String(row[2] || ''),
+      type: String(row[3] || ''),
+      subject: String(row[4] || ''),
+      stream: String(row[5] || ''),
+      contentType: String(row[6] || ''),
+      format: String(row[7] || ''),
+      comment: String(row[8] || ''),
+      fileId: Number(row[0]) || (index + 1),
+      date: String(row[10] || ''),
+      likes: Number(row[11]) || 0,
+      bad: Number(row[12]) || 0,
+      publicIP: String(row[13] || ''),
+      privateIP: String(row[14] || ''),
+      userAgent: String(row[15] || ''),
+      platform: String(row[16] || ''),
+      screenResolution: String(row[17] || ''),
+      windowSize: String(row[18] || ''),
+      fileSize: Number(row[19]) || 0,
+      ownerEmail: String(row[21] || '').trim().toLowerCase()
+    }));
+    try {
+      cache.put(CACHE_KEY_DATA, JSON.stringify(records), CACHE_DURATION);
+    } catch (cacheError) {
+      Logger.log('Post data cache write failed: ' + String(cacheError && cacheError.message || cacheError));
+    }
+  }
+
+  const email = String(userEmail || '').trim().toLowerCase();
+  return records.map(record => {
+    const publicRecord = Object.assign({}, record);
+    delete publicRecord.ownerEmail;
+    delete publicRecord.url;
+    delete publicRecord.publicIP;
+    delete publicRecord.privateIP;
+    delete publicRecord.userAgent;
+    delete publicRecord.platform;
+    delete publicRecord.screenResolution;
+    delete publicRecord.windowSize;
+    const response = {
+      ...publicRecord,
+      fileId: publicRecord.id,
+      canEdit: isAdmin === true || (!!email && record.ownerEmail === email)
+    };
+    if (isAdmin === true) {
+      response.publicIP = record.publicIP;
+      response.privateIP = record.privateIP;
+      response.userAgent = record.userAgent;
+      response.platform = record.platform;
+      response.screenResolution = record.screenResolution;
+      response.windowSize = record.windowSize;
+    }
+    return response;
+  });
+}
+
+function ensurePostOwnerHeader(sheet) {
+  if (!sheet.getRange(1, 22).getValue()) {
+    sheet.getRange(1, 22).setValue('Owner Email');
+  }
+}
+
+function clearLegacyPostPasswords(sheet) {
+  const properties = PropertiesService.getScriptProperties();
+  if (properties.getProperty('LEGACY_POST_PASSWORDS_CLEARED') === 'true') return;
+  const lastRow = sheet.getLastRow();
+  if (lastRow >= 2) sheet.getRange(2, 21, lastRow - 1, 1).clearContent();
+  properties.setProperty('LEGACY_POST_PASSWORDS_CLEARED', 'true');
+}
+
+/**
+ * キャッシュをクリアする関数
+ */
+function clearDataCache() {
+  try {
+    CacheService.getScriptCache().remove(CACHE_KEY_DATA);
+    return true;
+  } catch (error) {
+    Logger.log('Post data cache invalidation failed: ' + String(error && error.message || error));
+    return false;
+  }
+}
+
+function getVoteSheet() {
+  const spreadsheet = requireSpreadsheetId();
+  let sheet = spreadsheet.getSheetByName('voteList');
+  if (!sheet) sheet = spreadsheet.insertSheet('voteList');
+  const header = sheet.getRange(1, 1, 1, VOTE_HEADERS.length).getValues()[0];
+  if (sheet.getLastRow() === 0 || header.every(value => !value)) {
+    sheet.getRange(1, 1, 1, VOTE_HEADERS.length).setValues([VOTE_HEADERS]);
+    return sheet;
+  }
+  if (VOTE_HEADERS.some((value, index) => String(header[index] || '').trim() !== value)) {
+    throw new Error('voteListシートの1行目が想定した列名と一致しません');
+  }
+  return sheet;
+}
+
+function setUserVote(id, targetVote, session, expectedVote) {
+  if (targetVote !== '' && targetVote !== 'good' && targetVote !== 'bad') {
+    throw new Error('投票の種類が正しくありません');
+  }
+  return withScriptLock(() => {
+    const sheet = requireSpreadsheetId().getSheetByName(SHEET_NAME);
+    if (!sheet) throw new Error('シートが見つかりません');
+    const lastRow = sheet.getLastRow();
+    const data = lastRow < 2 ? [] : sheet.getRange(2, 1, lastRow - 1, 22).getValues();
+    const rowIndex = data.findIndex(row => String(row[0]) === String(id));
+    if (rowIndex < 0) throw new Error('投稿が見つかりません');
+
+    const voteSheet = getVoteSheet();
+    const userHash = sha256Hex(session.email);
+    const voteLastRow = voteSheet.getLastRow();
+    const matchingRows = voteLastRow < 2
+      ? []
+      : voteSheet.getRange(2, 2, voteLastRow - 1, 1)
+        .createTextFinder(userHash)
+        .matchEntireCell(true)
+        .findAll();
+    let voteRowNumber = -1;
+    let currentVote = '';
+    matchingRows.some(range => {
+      const rowNumber = range.getRow();
+      if (String(voteSheet.getRange(rowNumber, 1).getValue()) !== String(id)) return false;
+      voteRowNumber = rowNumber;
+      currentVote = String(voteSheet.getRange(rowNumber, 3).getValue() || '');
+      return true;
+    });
+
+    const postRowNumber = rowIndex + 2;
+    let likes = Number(data[rowIndex][11]) || 0;
+    let badCount = Number(data[rowIndex][12]) || 0;
+    if (!targetVote) {
+      if (currentVote !== expectedVote) return { likes: likes, bad: badCount };
+      voteSheet.deleteRow(voteRowNumber);
+      if (currentVote === 'good') likes = Math.max(0, likes - 1);
+      if (currentVote === 'bad') badCount = Math.max(0, badCount - 1);
+    } else {
+      if (currentVote === targetVote) return { likes: likes, bad: badCount };
+      if (currentVote === 'good') likes = Math.max(0, likes - 1);
+      if (currentVote === 'bad') badCount = Math.max(0, badCount - 1);
+      if (voteRowNumber < 0) {
+        voteSheet.appendRow([String(id), userHash, targetVote]);
+      } else {
+        voteSheet.getRange(voteRowNumber, 3).setValue(targetVote);
+      }
+      if (targetVote === 'good') likes++;
+      if (targetVote === 'bad') badCount++;
+    }
+
+    sheet.getRange(postRowNumber, 12, 1, 2).setValues([[likes, badCount]]);
+    clearDataCache();
+    return { likes: likes, bad: badCount };
+  });
+}
+
+function like(id, session) {
+  return setUserVote(id, 'good', session).likes;
+}
+
+function unlike(id, session) {
+  return setUserVote(id, '', session, 'good').likes;
+}
+
+function bad(id, session) {
+  return setUserVote(id, 'bad', session).bad;
+}
+
+function unbad(id, session) {
+  return setUserVote(id, '', session, 'bad').bad;
+}
+
+
+
+/**
+ * 投稿削除
+ */
+function deletePost(id, session, isAdmin) {
+  return withScriptLock(() => {
+    const sheet = requireSpreadsheetId().getSheetByName(SHEET_NAME);
+    if (!sheet) throw new Error('シートが見つかりません');
+    const lastRow = sheet.getLastRow();
+    if (lastRow < 2) return false;
+    const data = sheet.getRange(2, 1, lastRow - 1, 22).getValues();
+    const rowIndex = data.findIndex(row => String(row[0]) === String(id));
+    if (rowIndex === -1) return false;
+    const post = data[rowIndex];
+    assertPostPermission(post, session, isAdmin);
+
+    deletePostRow(sheet, rowIndex + 2, post, id);
+    clearDataCache();
+    return true;
+  });
+}
+
+function deletePostRow(sheet, rowNumber, post, postId) {
+  const fileId = extractFileIdFromUrl(post[9]);
+  if (fileId) {
+    try {
+      DriveApp.getFileById(fileId).setTrashed(true);
+    } catch (error) {
+      Logger.log('Drive cleanup failed for post ' + postId + ': ' +
+        String(error && error.message || error));
+    }
+  }
+  sheet.deleteRow(rowNumber);
+  try {
+    deleteVotesForPost(sheet.getParent(), postId);
+  } catch (error) {
+    Logger.log('Vote cleanup failed for post ' + postId + ': ' +
+      String(error && error.message || error));
+  }
+}
+
+function deleteVotesForPost(spreadsheet, postId) {
+  const voteSheet = spreadsheet.getSheetByName('voteList');
+  if (!voteSheet || voteSheet.getLastRow() < 2) return;
+  const matches = voteSheet.getRange(2, 1, voteSheet.getLastRow() - 1, 1)
+    .createTextFinder(String(postId))
+    .matchEntireCell(true)
+    .findAll();
+  matches
+    .map(range => range.getRow())
+    .sort((left, right) => right - left)
+    .forEach(rowNumber => voteSheet.deleteRow(rowNumber));
+}
+
+/**
+ * 投稿更新
+ */
+function updatePost(postData, session, isAdmin) {
+  return withScriptLock(() => {
+    const sheet = requireSpreadsheetId().getSheetByName(SHEET_NAME);
+    if (!sheet) throw new Error('シートが見つかりません');
+    const lastRow = sheet.getLastRow();
+    if (lastRow < 2) throw new Error('投稿が見つかりません');
+    const data = sheet.getRange(2, 1, lastRow - 1, 22).getValues();
+    const rowIndex = data.findIndex(row => String(row[0]) === String(postData.id));
+    if (rowIndex === -1) throw new Error('投稿が見つかりません');
+    assertPostPermission(data[rowIndex], session, isAdmin);
+
+    const row = rowIndex + 2;
+    sheet.getRange(row, 2, 1, 8).setValues([[
+      safeSheetText(postData.grade),
+      safeSheetText(postData.year),
+      safeSheetText(postData.type),
+      safeSheetText(postData.subject),
+      safeSheetText(postData.stream),
+      safeSheetText(postData.contentType),
+      safeSheetText(postData.format),
+      safeSheetText(postData.comment)
+    ]]);
+    if (isAdmin) {
+      sheet.getRange(row, 12).setValue(Number(postData.likes) || 0);
+      sheet.getRange(row, 13).setValue(Number(postData.bad) || 0);
+    }
+    clearDataCache();
+    return 'ok';
+  });
+}
+
+function assertPostPermission(row, session, isAdmin) {
+  const ownerEmail = String(row[21] || '').trim().toLowerCase();
+  if (isAdmin !== true && (!session || ownerEmail !== session.email)) {
+    throw new Error('この投稿を変更する権限がありません');
+  }
+}
+
+/**
+ * 複数投稿の一括削除
+ */
+function deletePostsBulk(ids, session, isAdmin) {
+  if (!Array.isArray(ids)) throw new Error('投稿IDの形式が正しくありません');
+  return withScriptLock(() => {
+    const uniqueIds = Array.from(new Set(ids.map(id => String(id))));
+    const sheet = requireSpreadsheetId().getSheetByName(SHEET_NAME);
+    if (!sheet) throw new Error('シートが見つかりません');
+    const lastRow = sheet.getLastRow();
+    const data = lastRow < 2 ? [] : sheet.getRange(2, 1, lastRow - 1, 22).getValues();
+    const rowsById = new Map(data.map((row, index) => [
+      String(row[0]),
+      { row: row, rowNumber: index + 2 }
+    ]));
+    const targets = uniqueIds.map(id => {
+      const target = rowsById.get(id);
+      if (!target) throw new Error('投稿が見つかりません');
+      const post = target.row;
+      assertPostPermission(post, session, isAdmin);
+      return { id: id, rowNumber: target.rowNumber, post: post };
+    });
+
+    targets.sort((left, right) => right.rowNumber - left.rowNumber);
+    targets.forEach(target => deletePostRow(sheet, target.rowNumber, target.post, target.id));
+    if (targets.length) clearDataCache();
+    return true;
+  });
+}
+
+/**
+ * GoogleドライブのURLからファイルIDを抽出
+ */
+function extractFileIdFromUrl(url) {
+  if (!url) return null;
+  // 例: https://drive.google.com/file/d/FILEID/view?usp=drivesdk
+  const m = url.match(/\/d\/([\w-]+)/);
+  if (m && m[1]) return m[1];
+  // 例: https://drive.google.com/open?id=FILEID
+  const m2 = url.match(/[?&]id=([\w-]+)/);
+  if (m2 && m2[1]) return m2[1];
+  return null;
+}
+
+function getAdminPassword() {
+  const configured = PropertiesService.getScriptProperties().getProperty('ADMIN_PASSWORD');
+  if (configured) return configured;
+  const sheet = requireSpreadsheetId().getSheetByName('シート2');
+  const stored = sheet ? String(sheet.getRange('A1').getValue() || '') : '';
+  if (!stored) throw new Error('ADMIN_PASSWORDまたはシート2!A1に管理者パスワードを設定してください');
+  return stored;
+}
+
+function checkAdminPassword(input) {
+  return constantTimeEquals(getAdminPassword(), String(input || '')) ? 'ok' : 'ng';
+}
+
+function constantTimeEquals(left, right) {
+  const a = String(left);
+  const b = String(right);
+  let mismatch = a.length ^ b.length;
+  const length = Math.max(a.length, b.length);
+  for (let i = 0; i < length; i++) {
+    mismatch |= (a.charCodeAt(i % (a.length || 1)) || 0) ^
+      (b.charCodeAt(i % (b.length || 1)) || 0);
+  }
+  return mismatch === 0;
+}
+
+function normalizeEmail(value) {
+  const email = String(value || '').trim().toLowerCase();
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new Error('メールアドレスの形式が正しくありません');
+  }
+  return email;
+}
+
+function getUserSheet() {
+  const spreadsheet = requireSpreadsheetId();
+  let sheet = spreadsheet.getSheetByName('userList');
+  if (!sheet) sheet = spreadsheet.insertSheet('userList');
+  const lastColumn = Math.max(sheet.getLastColumn(), USER_HEADERS.length);
+  const headers = sheet.getRange(1, 1, 1, USER_HEADERS.length).getValues()[0];
+  if (sheet.getLastRow() === 0 || headers.every(value => !value)) {
+    sheet.getRange(1, 1, 1, USER_HEADERS.length).setValues([USER_HEADERS]);
+    return sheet;
+  }
+  for (let i = 0; i < USER_HEADERS.length; i++) {
+    if (String(headers[i] || '').trim() !== USER_HEADERS[i]) {
+      throw new Error('userListシートの1行目が想定した列名と一致しません');
+    }
+  }
+  if (lastColumn > USER_HEADERS.length) {
+    Logger.log('userListに追加列があります。既存列は変更しません。');
+  }
+  return sheet;
+}
+
+function getAllowListSheet() {
+  const sheet = requireSpreadsheetId().getSheetByName('allowList');
+  if (!sheet) throw new Error('allowListシートが見つかりません');
+  return sheet;
+}
+
+function isEmailAllowed(email) {
+  const generatedAddress = /^akt(\d{4})(\d{3})@e-akita\.ed\.jp$/.exec(email);
+  if (generatedAddress) {
+    const year = Number(generatedAddress[1]);
+    const id = Number(generatedAddress[2]);
+    if (year >= 2023 && year <= 2300 && id <= 300) return true;
+  }
+
+  const sheet = getAllowListSheet();
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 1) return false;
+  return sheet.getRange(1, 1, lastRow, 1).getValues()
+    .some(row => String(row[0] || '').trim().toLowerCase() === email);
+}
+
+function sha256Hex(value) {
+  return Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256,
+    String(value),
+    Utilities.Charset.UTF_8
+  ).map(byte => ('0' + (byte & 0xFF).toString(16)).slice(-2)).join('');
+}
+
+function derivePasswordHash(password, salt) {
+  let value = String(salt) + ':' + String(password);
+  for (let i = 0; i < PASSWORD_HASH_ROUNDS; i++) {
+    value = sha256Hex(value);
+  }
+  return value;
+}
+
+function newOpaqueToken() {
+  return Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+}
+
+function getUserRows(sheet) {
+  const lastRow = sheet.getLastRow();
+  return lastRow < 2 ? [] : sheet.getRange(2, 1, lastRow - 1, USER_HEADERS.length).getValues();
+}
+
+function publicUserProfile(row) {
+  return {
+    email: String(row[0] || ''),
+    nickname: String(row[3] || ''),
+    name: String(row[4] || ''),
+    grade: String(row[5] || ''),
+    className: String(row[6] || '')
+  };
+}
+
+function setUserSession(sheet, rowNumber) {
+  const token = newOpaqueToken();
+  const expiresAt = new Date(Date.now() + USER_SESSION_TTL * 1000);
+  sheet.getRange(rowNumber, 9, 1, 2).setValues([[sha256Hex(token), expiresAt]]);
+  return { token: token, expiresAt: expiresAt.toISOString() };
+}
+
+function requireUserSession(token) {
+  if (!token) throw new Error('ログインが必要です');
+  const tokenHash = sha256Hex(token);
+  const sheet = getUserSheet();
+  const rows = getUserRows(sheet);
+  const rowIndex = rows.findIndex(row => constantTimeEquals(String(row[8] || ''), tokenHash));
+  if (rowIndex < 0) throw new Error('ログインの有効期限が切れました');
+  const expiresAt = new Date(rows[rowIndex][9]).getTime();
+  if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
+    sheet.getRange(rowIndex + 2, 9, 1, 2).clearContent();
+    throw new Error('ログインの有効期限が切れました');
+  }
+  const row = rows[rowIndex];
+  return {
+    email: String(row[0] || '').trim().toLowerCase(),
+    profile: publicUserProfile(row),
+    rowNumber: rowIndex + 2,
+    tokenHash: tokenHash,
+    expiresAt: expiresAt
+  };
+}
+
+function checkRateLimit(key, limit, ttlSeconds) {
+  const cache = CacheService.getScriptCache();
+  const current = Number(cache.get(key) || 0);
+  if (current >= limit) throw new Error('試行回数が上限に達しました。しばらくしてから再試行してください');
+  cache.put(key, String(current + 1), ttlSeconds);
+}
+
+function authorizeRegistrationMail() {
+  const remainingRecipients = MailApp.getRemainingDailyQuota();
+  Logger.log('Registration mail authorization ready. Remaining recipients: ' +
+    remainingRecipients);
+  return { authorized: true, remainingRecipients: remainingRecipients };
+}
+
+function requestRegistration(emailValue) {
+  const email = normalizeEmail(emailValue);
+  if (!isEmailAllowed(email)) return { success: true };
+
+  const sheet = getUserSheet();
+  if (getUserRows(sheet).some(row => String(row[0] || '').trim().toLowerCase() === email)) {
+    return { success: true };
+  }
+
+  const cache = CacheService.getScriptCache();
+  const rateKey = 'registration_request_' + sha256Hex(email);
+  if (cache.get(rateKey)) return { success: true };
+
+  const token = newOpaqueToken();
+  const tokenHash = sha256Hex(token);
+  cache.put('registration_token_' + tokenHash, email, REGISTRATION_TOKEN_TTL);
+  const registrationUrl = APP_BASE_URL + '/pages/account.html#mode=register&token=' +
+    encodeURIComponent(token);
+  try {
+    MailApp.sendEmail({
+      to: email,
+      subject: '考査村 アカウント登録リンク',
+      body: '次のリンクからアカウント登録を完了してください（15分間有効です）。\n\n' + registrationUrl
+    });
+    cache.put(rateKey, '1', REGISTRATION_TOKEN_TTL);
+  } catch (error) {
+    cache.remove('registration_token_' + tokenHash);
+    throw error;
+  }
+  return { success: true };
+}
+
+function completeRegistration(params) {
+  const token = String(params.token || '');
+  if (!token || token.length > 256) throw new Error('登録リンクが無効、または有効期限切れです');
+  const tokenHash = sha256Hex(token);
+  const cache = CacheService.getScriptCache();
+  const email = cache.get('registration_token_' + tokenHash);
+  if (!email) {
+    throw new Error('登録リンクが無効、または有効期限切れです');
+  }
+
+  const password = String(params.password || '');
+  const nickname = String(params.nickname || '').trim();
+  const name = String(params.name || '').trim();
+  const grade = String(params.grade || '').trim();
+  const className = String(params.className || '').trim();
+  if (password.length < 10 || password.length > 256) {
+    throw new Error('パスワードは10文字以上で入力してください');
+  }
+  if (!nickname || nickname.length > 40 || !name || name.length > 80 ||
+      !grade || grade.length > 40 || !className || className.length > 40) {
+    throw new Error('ニックネーム、名前、学年、クラスを正しく入力してください');
+  }
+  if (!isEmailAllowed(email)) throw new Error('このメールアドレスは登録できません');
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sheet = getUserSheet();
+    const rows = getUserRows(sheet);
+    if (rows.some(row => String(row[0] || '').trim().toLowerCase() === email)) {
+      throw new Error('このメールアドレスはすでに登録されています');
+    }
+    const salt = newOpaqueToken();
+    const passwordHash = derivePasswordHash(password, salt);
+    const sessionToken = newOpaqueToken();
+    const expiresAt = new Date(Date.now() + USER_SESSION_TTL * 1000);
+    const row = [
+      email, salt, passwordHash, safeSheetText(nickname), safeSheetText(name),
+      safeSheetText(grade), safeSheetText(className),
+      new Date(), sha256Hex(sessionToken), expiresAt
+    ];
+    sheet.appendRow(row);
+    cache.remove('registration_token_' + tokenHash);
+    return {
+      success: true,
+      token: sessionToken,
+      expiresAt: expiresAt.toISOString(),
+      profile: publicUserProfile(row)
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function loginUser(emailValue, password) {
+  const email = normalizeEmail(emailValue);
+  if (String(password || '').length > 256) {
+    throw new Error('メールアドレスまたはパスワードが正しくありません');
+  }
+  const rateKey = 'login_attempt_' + sha256Hex(email);
+  checkRateLimit(rateKey, 5, 900);
+  const sheet = getUserSheet();
+  const rows = getUserRows(sheet);
+  let rowIndex = -1;
+  rows.forEach((candidate, index) => {
+    if (String(candidate[0] || '').trim().toLowerCase() === email) rowIndex = index;
+  });
+  const row = rowIndex < 0 ? null : rows[rowIndex];
+  const salt = row ? String(row[1] || '') : DUMMY_PASSWORD_SALT;
+  const passwordHash = derivePasswordHash(String(password || ''), salt);
+  const hashMatches = constantTimeEquals(
+    row ? String(row[2] || '') : '0'.repeat(64),
+    passwordHash
+  );
+  if (!row || !hashMatches) {
+    throw new Error('メールアドレスまたはパスワードが正しくありません');
+  }
+  CacheService.getScriptCache().remove(rateKey);
+  const session = setUserSession(sheet, rowIndex + 2);
+  return {
+    success: true,
+    token: session.token,
+    expiresAt: session.expiresAt,
+    profile: publicUserProfile(row)
+  };
+}
+
+function logoutUser(session) {
+  const sheet = getUserSheet();
+  const rows = getUserRows(sheet);
+  const rowIndex = rows.findIndex(row =>
+    String(row[0] || '').trim().toLowerCase() === session.email &&
+    constantTimeEquals(String(row[8] || ''), session.tokenHash)
+  );
+  if (rowIndex >= 0) sheet.getRange(rowIndex + 2, 9, 1, 2).clearContent();
+  return { success: true };
+}
+
+function issueAdminSession() {
+  const token = newOpaqueToken();
+  CacheService.getScriptCache().put('admin_session_' + sha256Hex(token), '1', USER_SESSION_TTL);
+  return token;
+}
+
+function hasAdminSession(token) {
+  return !!token && CacheService.getScriptCache().get('admin_session_' + sha256Hex(token)) === '1';
+}
+
+function revokeAdminSession(token) {
+  if (token) CacheService.getScriptCache().remove('admin_session_' + sha256Hex(token));
+}
+
+function requireAdminSession(token) {
+  if (!hasAdminSession(token)) throw new Error('管理者ログインが必要です');
+}
+
+function adminLogin(password, session) {
+  const rateKey = 'admin_login_attempt_' + sha256Hex(session.email);
+  checkRateLimit(rateKey, 5, 900);
+  if (checkAdminPassword(password) !== 'ok') {
+    throw new Error('管理者パスワードが正しくありません');
+  }
+  CacheService.getScriptCache().remove(rateKey);
+  return { success: true, adminToken: issueAdminSession() };
+}
+
+function doPost(e) {
+  try {
+    if (e && e.queryString) throw new Error('クエリパラメータ付きのPOSTは許可されていません');
+    const params = e && e.parameter ? e.parameter : {};
+    const funcName = String(params.function || '');
+    switch (funcName) {
+      case 'requestRegistration':
+        return jsonResponse(requestRegistration(params.email));
+
+      case 'completeRegistration':
+        return jsonResponse(completeRegistration(params));
+
+      case 'login':
+        return jsonResponse(loginUser(params.email, params.password));
+
+      case 'verifySession': {
+        const session = requireUserSession(params.sessionToken);
+        return jsonResponse({
+          success: true,
+          profile: session.profile,
+          expiresAt: new Date(session.expiresAt).toISOString()
+        });
+      }
+
+      case 'logout':
+        return jsonResponse(logoutUser(requireUserSession(params.sessionToken)));
+
+      case 'getData': {
+        const session = requireUserSession(params.sessionToken);
+        return jsonResponse({
+          result: getAuthenticatedData(session.email, hasAdminSession(params.adminToken))
+        });
+      }
+
+      case 'getStats':
+        requireUserSession(params.sessionToken);
+        return jsonResponse({ result: getStats() });
+
+      case 'adminLogin': {
+        const session = requireUserSession(params.sessionToken);
+        return jsonResponse(adminLogin(params.password, session));
+      }
+
+      case 'verifyAdminSession':
+        requireUserSession(params.sessionToken);
+        return jsonResponse({ isAdmin: hasAdminSession(params.adminToken) });
+
+      case 'adminLogout':
+        requireUserSession(params.sessionToken);
+        revokeAdminSession(params.adminToken);
+        return jsonResponse({ success: true });
+
+      case 'uploadFileAndRecord':
+        const uploader = requireUserSession(params.sessionToken);
+        if (!params.base64) throw new Error('アップロードデータがありません');
+        const uploadedPostId = uploadFileAndRecord(
+          params.grade, params.year, params.type, params.subject, params.stream,
+          params.contentType, params.fileFormat, params.comment, params.filename,
+          params.base64,
+          params.deviceInfo ? JSON.parse(params.deviceInfo) : {},
+          uploader.email
+        );
+        return jsonResponse({ id: uploadedPostId });
+
+      case 'like': {
+        const session = requireUserSession(params.sessionToken);
+        return jsonResponse({ result: like(params.id, session) });
+      }
+
+      case 'unlike': {
+        const session = requireUserSession(params.sessionToken);
+        return jsonResponse({ result: unlike(params.id, session) });
+      }
+
+      case 'bad': {
+        const session = requireUserSession(params.sessionToken);
+        return jsonResponse({ result: bad(params.id, session) });
+      }
+
+      case 'unbad': {
+        const session = requireUserSession(params.sessionToken);
+        return jsonResponse({ result: unbad(params.id, session) });
+      }
+
+      case 'deletePost': {
+        const session = requireUserSession(params.sessionToken);
+        const isAdmin = hasAdminSession(params.adminToken);
+        return jsonResponse({
+          success: deletePost(params.id, session, isAdmin)
+        });
+      }
+
+      case 'updatePost': {
+        const session = requireUserSession(params.sessionToken);
+        const isAdmin = hasAdminSession(params.adminToken);
+        const postData = JSON.parse(params.postData || '{}');
+        return jsonResponse({
+          result: updatePost(postData, session, isAdmin)
+        });
+      }
+
+      case 'deletePostsBulk': {
+        const session = requireUserSession(params.sessionToken);
+        const isAdmin = hasAdminSession(params.adminToken);
+        const ids = JSON.parse(params.ids || '[]');
+        return jsonResponse({
+          success: deletePostsBulk(ids, session, isAdmin)
+        });
+      }
+
+      case 'getTemporaryAccessToken': {
+        const session = requireUserSession(params.sessionToken);
+        return jsonResponse({
+          token: getTemporaryAccessToken(params.fileId, session)
+        });
+      }
+
+      case 'accessFileWithToken': {
+        const session = requireUserSession(params.sessionToken);
+        const fileBlob = accessFileWithToken(params.fileId, params.token, session);
+        return jsonResponse({
+          contentType: fileBlob.getContentType(),
+          filename: fileBlob.getName(),
+          data: Utilities.base64Encode(fileBlob.getBytes())
+        });
+      }
+
+      case 'incrementAccessCount': {
+        const session = requireUserSession(params.sessionToken);
+        const accessCount = incrementAccessCount(
+          sha256Hex(session.email),
+          '',
+          params.clientTimestamp || ''
+        );
+        return jsonResponse({ result: { accessCount: accessCount } });
+      }
+
+      default:
+        return jsonResponse({ error: 'Function not found' });
+    }
+  } catch (error) {
+    const failureDetails = error && error.stack
+      ? error.stack
+      : String(error && error.message || error);
+    Logger.log('doPost request failed: ' + String(failureDetails).slice(0, 2000));
+    return jsonResponse({ error: String(error && error.message || 'サーバーエラーが発生しました') });
+  }
+}
+
+/**
+ * 統計情報を取得する関数（スプレッドシートのシート2から直接取得）
+ * @return {Object} 統計情報オブジェクト
+ */
+function getStats() {
+  const sheet = requireSpreadsheetId().getSheetByName('シート2');
+  if (!sheet) throw new Error('シート2が見つかりません');
+  return {
+    totalPosts: Number(sheet.getRange('B3').getValue()) || 0,
+    totalLikes: Number(sheet.getRange('B4').getValue()) || 0,
+    activeUsers: Number(sheet.getRange('B5').getValue()) || 0
+  };
+}
+
+/**
+ * アクセス数を増加させる関数（重複防止機能付き）
+ * @param {string} ipAddress IPアドレス
+ * @param {string} userAgent ユーザーエージェント
+ * @param {string} clientTimestamp クライアントからのタイムスタンプ（ミリ秒）
+ * @return {number} 更新後のアクセス数
+ */
+function incrementAccessCount(ipAddress, userAgent, clientTimestamp) {
+  return withScriptLock(() => {
+    const spreadsheet = requireSpreadsheetId();
+    const sheet2 = spreadsheet.getSheetByName('シート2');
+    if (!sheet2) throw new Error('シート2が見つかりません');
+    const currentAccessCount = Number(sheet2.getRange('B5').getValue()) || 0;
+    const cache = CacheService.getScriptCache();
+    const identity = String(ipAddress || '');
+    const identityHash = /^[a-f0-9]{64}$/i.test(identity)
+      ? identity.toLowerCase()
+      : sha256Hex(identity);
+    const cacheKey = 'access_counted_' + identityHash;
+    try {
+      if (cache.get(cacheKey)) return currentAccessCount;
+    } catch (cacheError) {
+      Logger.log('Access dedupe cache read failed: ' +
+        String(cacheError && cacheError.message || cacheError));
+    }
+
+    let accessLogSheet = spreadsheet.getSheetByName('アクセスログ');
+    if (!accessLogSheet) {
+      accessLogSheet = spreadsheet.insertSheet('アクセスログ');
+      accessLogSheet.getRange('A1:D1').setValues([['IPアドレス', 'ユーザーエージェント', 'アクセス日時', 'クライアントタイムスタンプ']]);
+    }
+
+    const now = new Date();
+    const lastLogRow = accessLogSheet.getLastRow();
+    const matchingAccesses = lastLogRow < 2
+      ? []
+      : accessLogSheet.getRange(2, 1, lastLogRow - 1, 1)
+        .createTextFinder(identityHash)
+        .matchEntireCell(true)
+        .findAll();
+    const recentAccess = matchingAccesses.some(range => {
+      const timestamp = accessLogSheet.getRange(range.getRow(), 3).getValue();
+      if (!timestamp) return false;
+      const age = now.getTime() - new Date(timestamp).getTime();
+      return age >= 0 && age < 3 * 60 * 60 * 1000;
+    });
+    if (recentAccess) {
+      try {
+        cache.put(cacheKey, '1', ACCESS_COUNT_TTL);
+      } catch (cacheError) {
+        Logger.log('Access dedupe cache write failed: ' +
+          String(cacheError && cacheError.message || cacheError));
+      }
+      return currentAccessCount;
+    }
+
+    const newAccessCount = currentAccessCount + 1;
+    sheet2.getRange('B5').setValue(newAccessCount);
+    accessLogSheet.appendRow([
+      identityHash,
+      safeSheetText(userAgent || ''),
+      now,
+      safeSheetText(clientTimestamp || '')
+    ]);
+    try {
+      cache.put(cacheKey, '1', ACCESS_COUNT_TTL);
+    } catch (cacheError) {
+      Logger.log('Access dedupe cache write failed: ' +
+        String(cacheError && cacheError.message || cacheError));
+    }
+
+    try {
+      const properties = PropertiesService.getScriptProperties();
+      const lastCleanup = Number(properties.getProperty('ACCESS_LOG_CLEANUP_AT') || 0);
+      if (Date.now() - lastCleanup >= 24 * 60 * 60 * 1000) {
+        const currentLastRow = accessLogSheet.getLastRow();
+        if (currentLastRow >= 2) {
+          const timestamps = accessLogSheet.getRange(2, 3, currentLastRow - 1, 1).getValues();
+          const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
+          let expiredRows = 0;
+          while (expiredRows < timestamps.length) {
+            const timestamp = new Date(timestamps[expiredRows][0]).getTime();
+            if (!Number.isFinite(timestamp) || timestamp >= thirtyDaysAgo) break;
+            expiredRows++;
+          }
+          if (expiredRows) accessLogSheet.deleteRows(2, expiredRows);
+        }
+        properties.setProperty('ACCESS_LOG_CLEANUP_AT', String(Date.now()));
+      }
+    } catch (cleanupError) {
+      Logger.log('Access log cleanup failed: ' +
+        String(cleanupError && cleanupError.message || cleanupError));
+    }
+    return newAccessCount;
+  });
+}
+
+/**
+ * 広告視聴後に一時的なアクセストークンを生成
+ * @param {string} fileId ファイルID
+ * @return {string} 一時的なアクセストークン
+ */
+function getTemporaryAccessToken(fileId, session) {
+  const cache = CacheService.getScriptCache();
+  const token = newOpaqueToken();
+  const cacheKey = TOKEN_CACHE_PREFIX + String(fileId) + '_' + session.tokenHash;
+  cache.put(cacheKey, sha256Hex(token), TOKEN_DURATION);
+  return token;
+}
+
+/**
+ * トークンを使用してファイルにアクセス
+ * @param {string} fileId ファイルID
+ * @param {string} token アクセストークン
+ * @return {Blob} ファイルのBlob
+ */
+function accessFileWithToken(fileId, token, session) {
+  const cache = CacheService.getScriptCache();
+  const cacheKey = TOKEN_CACHE_PREFIX + String(fileId) + '_' + session.tokenHash;
+  const storedTokenHash = cache.get(cacheKey);
+  if (!storedTokenHash || !constantTimeEquals(storedTokenHash, sha256Hex(token))) {
+    throw new Error('無効または期限切れのアクセストークンです');
+  }
+  cache.remove(cacheKey);
+
+  const sheet = requireSpreadsheetId().getSheetByName(SHEET_NAME);
+  if (!sheet) throw new Error(SHEET_NAME + ' が見つかりません');
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) throw new Error('ファイルが見つかりません');
+  const data = sheet.getRange(2, 1, lastRow - 1, 10).getValues();
+  const record = data.find(row => String(row[0]) === String(fileId));
+  if (!record || !record[9]) throw new Error('ファイルが見つかりません');
+  const driveId = extractFileIdFromUrl(String(record[9]));
+  if (!driveId) throw new Error('ファイルURLが正しくありません');
+  return DriveApp.getFileById(driveId).getBlob();
+}
+
+function lockExistingFilesToOwnerOnly() {
+  const sheet = requireSpreadsheetId().getSheetByName(SHEET_NAME);
+  if (!sheet) throw new Error(SHEET_NAME + ' が見つかりません');
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return { updated: 0, failed: 0 };
+
+  const urls = sheet.getRange(2, 10, lastRow - 1, 1).getValues();
+  let updated = 0;
+  let failed = 0;
+  urls.forEach(row => {
+    const fileId = extractFileIdFromUrl(String(row[0] || ''));
+    if (!fileId) return;
+    try {
+      DriveApp.getFileById(fileId).setSharing(DriveApp.Access.PRIVATE, DriveApp.Permission.NONE);
+      updated++;
+    } catch (error) {
+      failed++;
+    }
+  });
+  return { updated: updated, failed: failed };
+}
