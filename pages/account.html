@@ -171,6 +171,10 @@
 
       function saveLogin(result) {
         localStorage.setItem('kosamura_session_token', result.token);
+        const expiresAt = Date.parse(result.expiresAt);
+        if (Number.isFinite(expiresAt)) {
+          localStorage.setItem('kosamura_session_expires_at', String(expiresAt));
+        }
         localStorage.setItem('kosamura_user_profile', JSON.stringify(result.profile));
         localStorage.removeItem('kosamura_admin_token');
         localStorage.removeItem('admin_auth');

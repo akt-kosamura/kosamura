@@ -59,7 +59,13 @@ class KosamuraAPI {
   }
 
   async completePasswordReset(token, password) {
-    return this._post('completePasswordReset', { token, password }, { auth: false });
+    const result = await this._post(
+      'completePasswordReset',
+      { token, password },
+      { auth: false }
+    );
+    this.clearLocalSession();
+    return result;
   }
 
   async login(email, password, clientInfo = {}) {
@@ -142,6 +148,7 @@ class KosamuraAPI {
 
   clearLocalSession() {
     localStorage.removeItem('kosamura_session_token');
+    localStorage.removeItem('kosamura_session_expires_at');
     localStorage.removeItem('kosamura_user_profile');
     localStorage.removeItem('kosamura_admin_token');
     localStorage.removeItem('admin_auth');

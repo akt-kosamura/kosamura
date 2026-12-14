@@ -107,6 +107,13 @@ function requireFolderId() {
   return DriveApp.getFolderById(FOLDER_ID);
 }
 
+function authorizeDriveAccess() {
+  const folder = requireFolderId();
+  const folderName = folder.getName();
+  Logger.log('Drive access authorized for folder: ' + folderName);
+  return { success: true, folderName: folderName };
+}
+
 /**
  * ファイルアップロード＆メタ情報記録
  * @param {string} grade        学年
@@ -157,9 +164,20 @@ function uploadFileAndRecord(
       .map(value => String(value || '').replace(/[\\/:*?"<>|\r\n]/g, '_').slice(0, 80));
     const newFileName = nameParts.join('_') + '.pdf';
     const actualFileSizeMB = decoded.length / (1024 * 1024);
-    const folder = requireFolderId();
-    file = folder.createFile(Utilities.newBlob(decoded, 'application/pdf', newFileName));
-    file.setSharing(DriveApp.Access.PRIVATE, DriveApp.Permission.NONE);
+    let driveStage = 'Driveフォルダの取得';
+    try {
+      const folder = requireFolderId();
+      driveStage = 'Driveファイルの作成';
+      file = folder.createFile(Utilities.newBlob(decoded, 'application/pdf', newFileName));
+      driveStage = 'Driveファイルの共有設定';
+      file.setSharing(DriveApp.Access.PRIVATE, DriveApp.Permission.NONE);
+    } catch (driveError) {
+      throw new Error(
+        driveStage + 'に失敗しました。Driveへのアクセスが拒否されました。' +
+        'FOLDER_ID、GASの実行ユーザーのフォルダ編集権限、Driveの承認状態を確認してください。詳細: ' +
+        String(driveError && driveError.message || driveError)
+      );
+    }
 
     try {
       Drive.Files.update({

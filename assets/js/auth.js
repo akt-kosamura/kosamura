@@ -63,24 +63,54 @@
     nav.appendChild(item);
   }
 
-  async function requireLogin() {
-    if (!window.kosamuraAPI) throw new Error('APIクライアントを読み込めません');
-    const result = await window.kosamuraAPI.verifySession();
-    if (!result.profile) throw new Error('ログイン情報を確認できません');
-    localStorage.setItem('kosamura_user_profile', JSON.stringify(result.profile));
-    window.kosamuraCurrentUser = result.profile;
+  async function showAuthenticatedPage(profile) {
+    localStorage.setItem('kosamura_user_profile', JSON.stringify(profile));
+    window.kosamuraCurrentUser = profile;
     if (window.location.pathname.endsWith('/admin/password-generator.html') &&
         !(await window.kosamuraAPI.verifyAdminSession())) {
       window.location.replace(new URL('../admin/admin.html', accountPageUrl()).href);
       return;
     }
-    showSessionControls(result.profile);
+    revealAuthenticatedPage(profile);
+  }
+
+  function revealAuthenticatedPage(profile) {
+    showSessionControls(profile);
     const main = document.getElementById('main-content');
     if (main) main.style.display = '';
     authStatus.remove();
     window.dispatchEvent(new CustomEvent('kosamura:authenticated', {
-      detail: { profile: result.profile }
+      detail: { profile: profile }
     }));
+  }
+
+  async function requireLogin() {
+    if (!window.kosamuraAPI) throw new Error('APIクライアントを読み込めません');
+    const sessionToken = window.kosamuraAPI.sessionToken;
+    const expiresAt = Number(localStorage.getItem('kosamura_session_expires_at'));
+    let profile = null;
+    if (sessionToken && Number.isFinite(expiresAt) && expiresAt > Date.now()) {
+      try {
+        const cachedProfile = JSON.parse(
+          localStorage.getItem('kosamura_user_profile') || 'null'
+        );
+        if (cachedProfile && typeof cachedProfile.email === 'string') {
+          profile = cachedProfile;
+        }
+      } catch (error) {
+        profile = null;
+      }
+    }
+    if (!profile) {
+      const result = await window.kosamuraAPI.verifySession();
+      if (!result.profile) throw new Error('ログイン情報を確認できません');
+      profile = result.profile;
+      const verifiedExpiry = Date.parse(result.expiresAt);
+      if (Number.isFinite(verifiedExpiry)) {
+        localStorage.setItem('kosamura_session_expires_at', String(verifiedExpiry));
+      }
+    }
+    await showAuthenticatedPage(profile);
   }
 
   requireLogin().catch(error => {
