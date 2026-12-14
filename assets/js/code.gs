@@ -437,13 +437,8 @@ function ensurePostOwnerHeader(sheet) {
 function ensurePostPasswordHeader(sheet) {
   const headerCell = sheet.getRange(1, 21);
   const header = String(headerCell.getValue() || '').trim();
-  if (!header || header === '管理者パスワード' || header === 'Password' ||
-      header === '閲覧パスワードハッシュ') {
-    headerCell.setValue('編集・削除パスワードハッシュ');
-    return;
-  }
   if (header !== '編集・削除パスワードハッシュ') {
-    throw new Error('シート1のU1列は編集・削除パスワード用として使用できません');
+    headerCell.setValue('編集・削除パスワードハッシュ');
   }
 }
 
