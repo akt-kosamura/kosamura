@@ -166,7 +166,7 @@ class KosamuraAPI {
 
   async uploadFileAndRecord(
     grade, year, type, subject, stream, contentType, fileFormat, comment,
-    filename, base64, deviceInfo
+    filename, base64, deviceInfo, editDeletePassword = ''
   ) {
     const body = new FormData();
     const fields = {
@@ -181,6 +181,7 @@ class KosamuraAPI {
       fileFormat: fileFormat || '',
       comment: comment || '',
       filename: filename || '',
+      editDeletePassword: editDeletePassword == null ? '' : String(editDeletePassword),
       deviceInfo: JSON.stringify(deviceInfo || {}),
       base64: base64 || ''
     };
@@ -246,15 +247,19 @@ class KosamuraAPI {
     localStorage.removeItem('admin_auth');
   }
 
-  async deletePost(id) {
-    const response = await this._post('deletePost', { id }, { adminToken: true });
+  async deletePost(id, editDeletePassword = '') {
+    const response = await this._post('deletePost', {
+      id,
+      editDeletePassword: editDeletePassword == null ? '' : String(editDeletePassword)
+    }, { adminToken: true });
     if (response.success !== true) throw new Error('投稿が見つからないか、削除権限がありません');
     return response;
   }
 
-  async updatePost(postData) {
+  async updatePost(postData, editDeletePassword = '') {
     const response = await this._post('updatePost', {
-      postData
+      postData,
+      editDeletePassword: editDeletePassword == null ? '' : String(editDeletePassword)
     }, { adminToken: true });
     if (response.result !== 'ok') throw new Error(response.result || '更新に失敗しました');
     return response.result;

@@ -36,6 +36,7 @@ const USER_HEADERS = CORE_USER_HEADERS.concat([
 ]);
 const VOTE_HEADERS = ['Post ID', 'User Hash', 'Vote'];
 const LOGIN_LOG_HEADERS = ['日時', 'メールアドレス', 'IPアドレス', 'ログイン成否', 'User-Agent'];
+const POST_PASSWORD_INVALID_MESSAGE = '編集・削除用パスワードが正しくありません';
 
 // キャッシュ設定
 const CACHE_DURATION = 300; // 5分間キャッシュ
@@ -57,18 +58,14 @@ function safeSheetText(value) {
 }
 
 /**
- * シートのU1（管理者パスワード列ヘッダー）を自動でセットする
- * 空の場合は '管理者パスワード' を設定する（手動でやる必要をなくす）
+ * 既存の手動実行用関数名を維持し、投稿パスワード列の見出しを設定する
  */
 function ensureAdminPasswordHeader() {
   try {
     const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
     const sheet = ss.getSheetByName(SHEET_NAME);
     if (!sheet) return;
-    const header = sheet.getRange(1, 21).getValue();
-    if (!header || String(header).trim() === '') {
-      sheet.getRange(1, 21).setValue('管理者パスワード');
-    }
+    ensurePostPasswordHeader(sheet);
   } catch (err) {
     Logger.log('ensureAdminPasswordHeader failed: ' +
       String(err && err.message || err));
@@ -132,7 +129,7 @@ function authorizeDriveAccess() {
 function uploadFileAndRecord(
   grade = '', year = '', type = '', subject = '', stream = '',
   contentType = '', fileFormat = '', comment = '',
-  filename = '', base64 = '', deviceInfo = {}, ownerEmail = ''
+  filename = '', base64 = '', deviceInfo = {}, ownerEmail = '', editDeletePassword = ''
 ) {
   let file = null;
   let rowCreated = false;
@@ -167,10 +164,12 @@ function uploadFileAndRecord(
     let driveStage = 'Driveフォルダの取得';
     try {
       const folder = requireFolderId();
+      if (folder.getSharingAccess() !== DriveApp.Access.PRIVATE) {
+        throw new Error('アップロード先フォルダを「制限付き」に設定してください');
+      }
       driveStage = 'Driveファイルの作成';
+      // Keep the folder's restricted inherited permissions; per-file sharing can be denied.
       file = folder.createFile(Utilities.newBlob(decoded, 'application/pdf', newFileName));
-      driveStage = 'Driveファイルの共有設定';
-      file.setSharing(DriveApp.Access.PRIVATE, DriveApp.Permission.NONE);
     } catch (driveError) {
       throw new Error(
         driveStage + 'に失敗しました。Driveへのアクセスが拒否されました。' +
@@ -197,11 +196,16 @@ function uploadFileAndRecord(
     const currentMinutes = String(now.getMinutes()).padStart(2, '0');
     const currentSeconds = String(now.getSeconds()).padStart(2, '0');
     const uploadDateStr = `${currentYear}/${currentMonth}/${currentDay} ${currentHours}:${currentMinutes}:${currentSeconds}`;
+    const passwordValue = String(editDeletePassword == null ? '' : editDeletePassword);
+    const passwordRecord = passwordValue === ''
+      ? ''
+      : createPostPasswordRecord(passwordValue);
 
     const id = withScriptLock(() => {
       const sheet = requireSpreadsheetId().getSheetByName(SHEET_NAME);
       if (!sheet) throw new Error(SHEET_NAME + ' が見つかりません');
       ensurePostOwnerHeader(sheet);
+      ensurePostPasswordHeader(sheet);
       const lastRow = sheet.getLastRow();
       const idRows = lastRow < 2 ? [] : sheet.getRange(2, 1, lastRow - 1, 1).getValues();
       const maxId = idRows.reduce((max, row) => Math.max(max, Number(row[0]) || 0), 0);
@@ -230,7 +234,7 @@ function uploadFileAndRecord(
         safeSheetText(device.windowWidth && device.windowHeight
           ? `${device.windowWidth}x${device.windowHeight}` : 'Unknown'),
         actualFileSizeMB,
-        '',
+        passwordRecord,
         safeSheetText(String(ownerEmail || '').trim().toLowerCase())
       ];
       sheet.appendRow(rowData);
@@ -333,7 +337,7 @@ function getAuthenticatedData(userEmail, isAdmin) {
   const sheet = requireSpreadsheetId().getSheetByName(SHEET_NAME);
   if (!sheet) throw new Error(SHEET_NAME + ' が見つかりません');
   ensurePostOwnerHeader(sheet);
-  clearLegacyPostPasswords(sheet);
+  ensurePostPasswordHeader(sheet);
 
   const cache = CacheService.getScriptCache();
   let records = null;
@@ -430,12 +434,40 @@ function ensurePostOwnerHeader(sheet) {
   }
 }
 
-function clearLegacyPostPasswords(sheet) {
-  const properties = PropertiesService.getScriptProperties();
-  if (properties.getProperty('LEGACY_POST_PASSWORDS_CLEARED') === 'true') return;
-  const lastRow = sheet.getLastRow();
-  if (lastRow >= 2) sheet.getRange(2, 21, lastRow - 1, 1).clearContent();
-  properties.setProperty('LEGACY_POST_PASSWORDS_CLEARED', 'true');
+function ensurePostPasswordHeader(sheet) {
+  const headerCell = sheet.getRange(1, 21);
+  const header = String(headerCell.getValue() || '').trim();
+  if (!header || header === '管理者パスワード' || header === 'Password' ||
+      header === '閲覧パスワードハッシュ') {
+    headerCell.setValue('編集・削除パスワードハッシュ');
+    return;
+  }
+  if (header !== '編集・削除パスワードハッシュ') {
+    throw new Error('シート1のU1列は編集・削除パスワード用として使用できません');
+  }
+}
+
+function createPostPasswordRecord(password) {
+  const salt = newOpaqueToken();
+  return 'v1$' + salt + '$' + derivePasswordHash(password, salt);
+}
+
+function verifyPostPasswordRecord(storedValue, suppliedPassword) {
+  const stored = String(storedValue || '');
+  const versioned = stored.match(/^v1\$([a-f0-9]{64})\$([a-f0-9]{64})$/i);
+  if (versioned) {
+    const derived = derivePasswordHash(suppliedPassword, versioned[1]);
+    return {
+      matches: constantTimeEquals(versioned[2], derived),
+      legacy: false
+    };
+  }
+
+  const safePassword = safeSheetText(suppliedPassword);
+  const matches = constantTimeEquals(stored, safePassword) |
+    constantTimeEquals(stored, suppliedPassword) |
+    constantTimeEquals(stored, sha256Hex(suppliedPassword));
+  return { matches: !!matches, legacy: !!matches };
 }
 
 /**
@@ -545,7 +577,7 @@ function unbad(id, session) {
 /**
  * 投稿削除
  */
-function deletePost(id, session, isAdmin) {
+function deletePost(id, session, isAdmin, editDeletePassword) {
   return withScriptLock(() => {
     const sheet = requireSpreadsheetId().getSheetByName(SHEET_NAME);
     if (!sheet) throw new Error('シートが見つかりません');
@@ -555,7 +587,7 @@ function deletePost(id, session, isAdmin) {
     const rowIndex = data.findIndex(row => String(row[0]) === String(id));
     if (rowIndex === -1) return false;
     const post = data[rowIndex];
-    assertPostPermission(post, session, isAdmin);
+    assertPostPermission(post, session, isAdmin, editDeletePassword);
 
     deletePostRow(sheet, rowIndex + 2, post, id);
     clearDataCache();
@@ -598,7 +630,7 @@ function deleteVotesForPost(spreadsheet, postId) {
 /**
  * 投稿更新
  */
-function updatePost(postData, session, isAdmin) {
+function updatePost(postData, session, isAdmin, editDeletePassword) {
   return withScriptLock(() => {
     const sheet = requireSpreadsheetId().getSheetByName(SHEET_NAME);
     if (!sheet) throw new Error('シートが見つかりません');
@@ -607,7 +639,7 @@ function updatePost(postData, session, isAdmin) {
     const data = sheet.getRange(2, 1, lastRow - 1, 22).getValues();
     const rowIndex = data.findIndex(row => String(row[0]) === String(postData.id));
     if (rowIndex === -1) throw new Error('投稿が見つかりません');
-    assertPostPermission(data[rowIndex], session, isAdmin);
+    assertPostPermission(data[rowIndex], session, isAdmin, editDeletePassword);
 
     const row = rowIndex + 2;
     sheet.getRange(row, 2, 1, 8).setValues([[
@@ -629,9 +661,25 @@ function updatePost(postData, session, isAdmin) {
   });
 }
 
-function assertPostPermission(row, session, isAdmin) {
+function assertPostPermission(row, session, isAdmin, editDeletePassword) {
+  if (isAdmin === true) return;
+
+  const storedPassword = String(row[20] || '');
+  if (storedPassword) {
+    const suppliedPassword = String(editDeletePassword == null ? '' : editDeletePassword);
+    const rateKey = 'post_edit_delete_attempt_' + String(row[0]) + '_' +
+      String(session && session.tokenHash || '');
+    checkRateLimit(rateKey, 5, 300);
+    if (suppliedPassword &&
+        verifyPostPasswordRecord(storedPassword, suppliedPassword).matches) {
+      CacheService.getScriptCache().remove(rateKey);
+      return;
+    }
+    throw new Error(POST_PASSWORD_INVALID_MESSAGE);
+  }
+
   const ownerEmail = String(row[21] || '').trim().toLowerCase();
-  if (isAdmin !== true && (!session || ownerEmail !== session.email)) {
+  if (!session || ownerEmail !== session.email) {
     throw new Error('この投稿を変更する権限がありません');
   }
 }
@@ -1120,21 +1168,23 @@ function loginUser(emailValue, password, clientInfo) {
     const storedPassword = row ? String(row[1] || '') : '';
     const legacyPasswordHash = row ? String(row[2] || '') : '';
     const suppliedPassword = String(password || '');
-    const passwordHash = derivePasswordHash(
-      row && legacyPasswordHash ? suppliedPassword : '',
-      row && legacyPasswordHash ? storedPassword : DUMMY_PASSWORD_SALT
-    );
-    const legacyHashMatches = constantTimeEquals(
-      legacyPasswordHash || '0'.repeat(64),
-      passwordHash
-    );
-    const plainPasswordMatches = constantTimeEquals(
-      storedPassword,
-      safeSheetText(suppliedPassword)
-    ) | constantTimeEquals(storedPassword, suppliedPassword);
-    const passwordMatches = row && (legacyPasswordHash
-      ? legacyHashMatches
-      : storedPassword !== '' && plainPasswordMatches);
+    let passwordMatches = false;
+    if (row && legacyPasswordHash) {
+      const passwordHash = derivePasswordHash(suppliedPassword, storedPassword);
+      passwordMatches = constantTimeEquals(legacyPasswordHash, passwordHash);
+    } else if (row && storedPassword !== '') {
+      passwordMatches = !!(
+        constantTimeEquals(storedPassword, safeSheetText(suppliedPassword)) |
+        constantTimeEquals(storedPassword, suppliedPassword)
+      );
+    } else {
+      const dummyPasswordMatches = constantTimeEquals(
+        DUMMY_PASSWORD_SALT,
+        safeSheetText(suppliedPassword)
+      ) |
+        constantTimeEquals(DUMMY_PASSWORD_SALT, suppliedPassword);
+      passwordMatches = dummyPasswordMatches && false;
+    }
     if (!passwordMatches) {
       throw new Error('メールアドレスまたはパスワードが正しくありません');
     }
@@ -1438,7 +1488,8 @@ function doPost(e) {
           params.contentType, params.fileFormat, params.comment, params.filename,
           params.base64,
           params.deviceInfo ? JSON.parse(params.deviceInfo) : {},
-          uploader.email
+          uploader.email,
+          params.editDeletePassword
         );
         return jsonResponse({ id: uploadedPostId });
 
@@ -1466,7 +1517,7 @@ function doPost(e) {
         const session = requireUserSession(params.sessionToken);
         const isAdmin = hasAdminSession(params.adminToken);
         return jsonResponse({
-          success: deletePost(params.id, session, isAdmin)
+          success: deletePost(params.id, session, isAdmin, params.editDeletePassword)
         });
       }
 
@@ -1475,7 +1526,7 @@ function doPost(e) {
         const isAdmin = hasAdminSession(params.adminToken);
         const postData = JSON.parse(params.postData || '{}');
         return jsonResponse({
-          result: updatePost(postData, session, isAdmin)
+          result: updatePost(postData, session, isAdmin, params.editDeletePassword)
         });
       }
 

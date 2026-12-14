@@ -170,9 +170,14 @@
         const id = Number(button.dataset.id);
         if (!Number.isSafeInteger(id) || id < 1 ||
             !confirm('この投稿を削除しますか？')) return;
+        const editDeletePassword = window.prompt(
+          '投稿時に設定した編集・削除用パスワードを入力してください。未設定の場合は空欄にしてください。',
+          ''
+        );
+        if (editDeletePassword === null) return;
         button.disabled = true;
         try {
-          await window.kosamuraAPI.deletePost(id);
+          await window.kosamuraAPI.deletePost(id, editDeletePassword);
           const posts = await window.kosamuraAPI.getMyPosts();
           document.getElementById('postCount').textContent = String(posts.length);
           if (!posts.length) {

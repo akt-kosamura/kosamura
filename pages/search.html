@@ -389,8 +389,8 @@ function showAdPopup(fileId) {
     overlay.innerHTML = `
       <div style="background:#fff;padding:1.2rem;border-radius:10px;max-width:480px;width:94%;box-shadow:0 6px 30px rgba(0,0,0,0.25);">
         <h3 style="margin:0 0 0.6rem 0;font-size:1.05rem;">${action === 'delete' ? '投稿を削除' : '投稿を編集'}</h3>
-        <p style="margin:0 0 0.8rem 0;color:#555;font-size:0.95rem;">${canManage ? 'このアカウントで変更できます。' : '管理者パスワードを入力してください。'}</p>
-        <input id="adminPassInput" type="password" placeholder="管理者パスワード" ${canManage ? 'hidden' : ''} style="width:100%;padding:0.5rem;margin-bottom:0.6rem;font-size:1rem;" />
+        <p style="margin:0 0 0.8rem 0;color:#555;font-size:0.95rem;">設定済みの場合は投稿時の編集・削除用パスワードを入力してください。管理者パスワードも使用できます。</p>
+        <input id="adminPassInput" type="password" placeholder="編集・削除用パスワード" style="width:100%;padding:0.5rem;margin-bottom:0.6rem;font-size:1rem;" />
         <div style="display:flex;gap:0.6rem;justify-content:flex-end;">
           <button id="adminPassCancel" style="padding:0.5rem 0.8rem;border-radius:6px;border:1px solid #ccc;background:#fff;">キャンセル</button>
           <button id="adminPassOk" style="padding:0.5rem 0.8rem;border-radius:6px;border:0;background:#0071e3;color:#fff;">OK</button>
@@ -420,28 +420,33 @@ function showAdPopup(fileId) {
         // find the row for this item
         const tr = targetRow;
         if (!tr) throw new Error('投稿が見つかりません');
-        if (!canManage) {
+        const executeWithPostPassword = async operation => {
           try {
-            await kosamuraAPI.checkAdminPassword(pw);
+            return await operation(pw);
           } catch (error) {
-            alert(error.message || '管理者パスワードが正しくありません');
-            return;
+            if (![
+              'この投稿を変更する権限がありません',
+              '編集・削除用パスワードが正しくありません'
+            ].includes(String(error && error.message || '')) || canManage) throw error;
+            await kosamuraAPI.checkAdminPassword(pw);
+            return operation(pw);
           }
-        }
+        };
 
-        // 認証成功
         cleanup();
 
         if (action === 'delete') {
           // confirm deletion
           if (!confirm('本当にこの投稿を削除しますか？')) return;
           try {
-            await kosamuraAPI.deletePost(Number(itemId));
+            await executeWithPostPassword(password =>
+              kosamuraAPI.deletePost(Number(itemId), password)
+            );
             if (tr) tr.remove();
             alert('削除しました');
           } catch (err) {
             console.error('deletePost error', err);
-            alert('削除に失敗しました');
+            alert(err.message || '削除に失敗しました');
           }
           return;
         }
@@ -588,7 +593,9 @@ function showAdPopup(fileId) {
                 likes: likes,
                 bad: bad,
               };
-              await kosamuraAPI.updatePost(postData);
+              await executeWithPostPassword(password =>
+                kosamuraAPI.updatePost(postData, password)
+              );
               // update DOM
               if (tr) {
                 if (tr.querySelector('.grade-cell')) tr.querySelector('.grade-cell').textContent = newGrade;
