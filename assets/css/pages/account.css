@@ -67,6 +67,12 @@ input:focus {
   border-color: #0969da;
 }
 
+.field-hint {
+  margin: 0;
+  color: #667085;
+  font-size: 0.875rem;
+}
+
 button {
   min-height: 44px;
   margin-top: 8px;
@@ -99,6 +105,7 @@ button:disabled {
 #status {
   min-height: 1.4em;
   line-height: 1.5;
+  white-space: pre-line;
 }
 
 #status.error {

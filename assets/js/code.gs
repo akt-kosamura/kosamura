@@ -794,7 +794,12 @@ function authorizeRegistrationMail() {
 
 function requestRegistration(emailValue) {
   const email = normalizeEmail(emailValue);
-  if (!isEmailAllowed(email)) return { success: true };
+  if (!isEmailAllowed(email)) {
+    throw new Error(
+      '申し訳ございません。\n入力いただいたメールアドレスでは登録できません。\n' +
+      'e-akita.ed.jpのメールアドレスで再度お試しください。'
+    );
+  }
 
   const sheet = getUserSheet();
   if (getUserRows(sheet).some(row => String(row[0] || '').trim().toLowerCase() === email)) {
