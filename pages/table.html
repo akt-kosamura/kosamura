@@ -302,7 +302,12 @@
                     const n = normalizeContentTypeLabel(rr.contentType || rr[6] || '');
                     const fileId = Number(rr.fileId || rr.id);
                     if (!fileId) continue;
-                    const obj = { id: fileId, likes: Number(rr.likes||0), bad: Number(rr.bad||0) };
+                    const obj = {
+                      id: fileId,
+                      likes: Number(rr.likes || 0),
+                      bad: Number(rr.bad || 0),
+                      nickname: String(rr.nickname || '')
+                    };
                     if (n === '問題＆解答/解説') { hasQ = true; hasA = true; isTrueSet = true; qLinks.push(obj); aLinks.push(obj); }
                     else if (n === '問題のみ') { hasQ = true; qLinks.push(obj); }
                     else if (n === '解答/解説のみ') { hasA = true; aLinks.push(obj); }
@@ -409,6 +414,16 @@
         headerRow.appendChild(title);
         // no rating buttons in the title header (ratings are shown next to each 閲覧 row)
         menu.appendChild(headerRow);
+        const authors = Array.from(new Set((info.files || [])
+          .map(file => String(file.nickname || '').trim())
+          .filter(Boolean)));
+        if (authors.length) {
+          const authorLabel = document.createElement('div');
+          authorLabel.className = 'muted';
+          authorLabel.style.margin = '0.35rem 0 0.6rem';
+          authorLabel.textContent = '投稿者: ' + authors.join('、');
+          menu.appendChild(authorLabel);
+        }
 
         // Small combined menu: viewing items (eye icon) first, then upload actions (upload icon)
         const addBtn = (iconHtml, text, onClick, strong) => {

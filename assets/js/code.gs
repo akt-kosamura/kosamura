@@ -16,15 +16,22 @@ let SPREADSHEET_ID = PropertiesService.getScriptProperties().getProperty('SPREAD
 const SHEET_NAME = 'シート1';
 const APP_BASE_URL = 'https://akt-kosamura.github.io/kosamura';
 const REGISTRATION_TOKEN_TTL = 900;
+const REGISTRATION_REQUEST_COOLDOWN = 60;
+const PASSWORD_RESET_TOKEN_TTL = 900;
+const PASSWORD_RESET_REQUEST_COOLDOWN = 60;
 const USER_SESSION_TTL = 21600;
 const PASSWORD_HASH_ROUNDS = 10000;
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 const DUMMY_PASSWORD_SALT = 'kosamura-login-timing-salt-v1';
-const USER_HEADERS = [
+const CORE_USER_HEADERS = [
   'Email', 'Password Salt', 'Password Hash', 'Nickname', 'Name',
   'Grade', 'Class', 'Created At', 'Session Token Hash', 'Session Expires At'
 ];
+const USER_HEADERS = CORE_USER_HEADERS.concat([
+  'Penalty Type', 'Penalty Until', 'Warning Message', 'Show Nickname'
+]);
 const VOTE_HEADERS = ['Post ID', 'User Hash', 'Vote'];
+const LOGIN_LOG_HEADERS = ['日時', 'メールアドレス', 'IPアドレス', 'ログイン成否', 'User-Agent'];
 
 // キャッシュ設定
 const CACHE_DURATION = 300; // 5分間キャッシュ
@@ -291,6 +298,8 @@ User-Agent: ${userAgent}
   }
 }
 
+
+
 /**
  * データ取得（キャッシュ対応）
  */
@@ -356,6 +365,11 @@ function getAuthenticatedData(userEmail, isAdmin) {
   }
 
   const email = String(userEmail || '').trim().toLowerCase();
+  const usersByEmail = new Map();
+  getUserRows(getUserSheet()).forEach(row => {
+    const ownerEmail = String(row[0] || '').trim().toLowerCase();
+    if (ownerEmail) usersByEmail.set(ownerEmail, publicUserProfile(row));
+  });
   return records.map(record => {
     const publicRecord = Object.assign({}, record);
     delete publicRecord.ownerEmail;
@@ -371,6 +385,11 @@ function getAuthenticatedData(userEmail, isAdmin) {
       fileId: publicRecord.id,
       canEdit: isAdmin === true || (!!email && record.ownerEmail === email)
     };
+    const ownerProfile = usersByEmail.get(record.ownerEmail);
+    response.nickname = ownerProfile && ownerProfile.showNickname
+      ? ownerProfile.nickname
+      : '';
+    response.showNickname = !!(ownerProfile && ownerProfile.showNickname);
     if (isAdmin === true) {
       response.publicIP = record.publicIP;
       response.privateIP = record.privateIP;
@@ -678,13 +697,31 @@ function getUserSheet() {
   if (!sheet) sheet = spreadsheet.insertSheet('userList');
   const lastColumn = Math.max(sheet.getLastColumn(), USER_HEADERS.length);
   const headers = sheet.getRange(1, 1, 1, USER_HEADERS.length).getValues()[0];
-  if (sheet.getLastRow() === 0 || headers.every(value => !value)) {
+  if (sheet.getLastRow() === 0) {
     sheet.getRange(1, 1, 1, USER_HEADERS.length).setValues([USER_HEADERS]);
     return sheet;
   }
-  for (let i = 0; i < USER_HEADERS.length; i++) {
-    if (String(headers[i] || '').trim() !== USER_HEADERS[i]) {
+  for (let i = 0; i < CORE_USER_HEADERS.length; i++) {
+    if (String(headers[i] || '').trim() !== CORE_USER_HEADERS[i]) {
       throw new Error('userListシートの1行目が想定した列名と一致しません');
+    }
+  }
+  for (let i = CORE_USER_HEADERS.length; i < USER_HEADERS.length; i++) {
+    const header = String(headers[i] || '').trim();
+    if (!header) {
+      const dataRowCount = Math.max(0, sheet.getLastRow() - 1);
+      if (dataRowCount) {
+        const values = sheet.getRange(2, i + 1, dataRowCount, 1).getValues();
+        const formulas = sheet.getRange(2, i + 1, dataRowCount, 1).getFormulas();
+        const hasExistingData = values.some(row => row[0] !== '' && row[0] != null) ||
+          formulas.some(row => !!row[0]);
+        if (hasExistingData) {
+          throw new Error('userListの追加列に既存データがあります。列を確認してから再実行してください');
+        }
+      }
+      sheet.getRange(1, i + 1).setValue(USER_HEADERS[i]);
+    } else if (header !== USER_HEADERS[i]) {
+      throw new Error('userListシートの追加列の見出しが想定と一致しません: ' + (i + 1));
     }
   }
   if (lastColumn > USER_HEADERS.length) {
@@ -739,13 +776,46 @@ function getUserRows(sheet) {
   return lastRow < 2 ? [] : sheet.getRange(2, 1, lastRow - 1, USER_HEADERS.length).getValues();
 }
 
+function getActiveUserPenalty(row) {
+  const type = String(row[10] || 'none').trim().toLowerCase();
+  const warning = String(row[12] || '').trim();
+  if (type === 'permanent') {
+    return { type: type, until: null, warning: warning };
+  }
+  if (type !== 'temporary') return null;
+
+  const until = row[11] instanceof Date ? row[11] : new Date(row[11]);
+  if (!Number.isFinite(until.getTime())) {
+    return { type: type, until: null, warning: warning, invalidUntil: true };
+  }
+  if (until.getTime() <= Date.now()) return null;
+  return { type: type, until: until, warning: warning };
+}
+
+function userPenaltyMessage(penalty) {
+  const lines = [penalty.type === 'permanent'
+    ? 'このアカウントは永久停止されています。'
+    : 'このアカウントは一時的に利用停止中です。'];
+  if (penalty.type === 'temporary') {
+    if (penalty.until) {
+      lines.push('解除予定日時: ' +
+        Utilities.formatDate(penalty.until, Session.getScriptTimeZone(), 'yyyy/MM/dd HH:mm'));
+    } else {
+      lines.push('解除日時を確認できません。管理者にお問い合わせください。');
+    }
+  }
+  lines.push(penalty.warning || '管理者にお問い合わせください。');
+  return lines.join('\n');
+}
+
 function publicUserProfile(row) {
   return {
     email: String(row[0] || ''),
     nickname: String(row[3] || ''),
     name: String(row[4] || ''),
     grade: String(row[5] || ''),
-    className: String(row[6] || '')
+    className: String(row[6] || ''),
+    showNickname: row[13] === true || String(row[13] || '').toLowerCase() === 'true'
   };
 }
 
@@ -769,6 +839,8 @@ function requireUserSession(token) {
     throw new Error('ログインの有効期限が切れました');
   }
   const row = rows[rowIndex];
+  const penalty = getActiveUserPenalty(row);
+  if (penalty) throw new Error(userPenaltyMessage(penalty));
   return {
     email: String(row[0] || '').trim().toLowerCase(),
     profile: publicUserProfile(row),
@@ -792,6 +864,7 @@ function authorizeRegistrationMail() {
   return { authorized: true, remainingRecipients: remainingRecipients };
 }
 
+
 function requestRegistration(emailValue) {
   const email = normalizeEmail(emailValue);
   if (!isEmailAllowed(email)) {
@@ -803,7 +876,7 @@ function requestRegistration(emailValue) {
 
   const sheet = getUserSheet();
   if (getUserRows(sheet).some(row => String(row[0] || '').trim().toLowerCase() === email)) {
-    return { success: true };
+    throw new Error('このメールアドレスはすでに登録されています');
   }
 
   const cache = CacheService.getScriptCache();
@@ -821,12 +894,100 @@ function requestRegistration(emailValue) {
       subject: '考査村 アカウント登録リンク',
       body: '次のリンクからアカウント登録を完了してください（15分間有効です）。\n\n' + registrationUrl
     });
-    cache.put(rateKey, '1', REGISTRATION_TOKEN_TTL);
+    cache.put(rateKey, '1', REGISTRATION_REQUEST_COOLDOWN);
   } catch (error) {
     cache.remove('registration_token_' + tokenHash);
     throw error;
   }
   return { success: true };
+}
+
+function requestPasswordReset(emailValue) {
+  const email = normalizeEmail(emailValue);
+  const sheet = getUserSheet();
+  const userExists = getUserRows(sheet).some(row =>
+    String(row[0] || '').trim().toLowerCase() === email);
+  if (!userExists) return { success: true };
+
+  const cache = CacheService.getScriptCache();
+  const rateKey = 'password_reset_request_' + sha256Hex(email);
+  const latestTokenKey = 'password_reset_latest_' + sha256Hex(email);
+  const request = withScriptLock(() => {
+    if (cache.get(rateKey)) return null;
+    const token = newOpaqueToken();
+    const tokenHash = sha256Hex(token);
+    const tokenKey = 'password_reset_token_' + tokenHash;
+    cache.put(tokenKey, email, PASSWORD_RESET_TOKEN_TTL);
+    cache.put(latestTokenKey, tokenHash, PASSWORD_RESET_TOKEN_TTL);
+    cache.put(rateKey, tokenHash, PASSWORD_RESET_REQUEST_COOLDOWN);
+    return { token: token, tokenHash: tokenHash, tokenKey: tokenKey };
+  });
+  if (!request) return { success: true };
+
+  const resetUrl = APP_BASE_URL + '/pages/account.html#mode=reset&token=' +
+    encodeURIComponent(request.token);
+  try {
+    MailApp.sendEmail({
+      to: email,
+      subject: '考査村 パスワード再設定',
+      body: '次のリンクからパスワードを再設定してください（15分間有効です）。\n\n' + resetUrl
+    });
+  } catch (error) {
+    withScriptLock(() => {
+      cache.remove(request.tokenKey);
+      if (cache.get(latestTokenKey) === request.tokenHash) {
+        cache.remove(latestTokenKey);
+      }
+      if (cache.get(rateKey) === request.tokenHash) cache.remove(rateKey);
+    });
+    throw error;
+  }
+  return { success: true };
+}
+
+function completePasswordReset(params) {
+  const token = String(params.token || '');
+  if (!token || token.length > 256) {
+    throw new Error('再設定リンクが無効、または有効期限切れです');
+  }
+  const tokenHash = sha256Hex(token);
+  const cache = CacheService.getScriptCache();
+  const tokenKey = 'password_reset_token_' + tokenHash;
+  const email = cache.get(tokenKey);
+  if (!email) throw new Error('再設定リンクが無効、または有効期限切れです');
+  const latestTokenKey = 'password_reset_latest_' + sha256Hex(email);
+  if (cache.get(latestTokenKey) !== tokenHash) {
+    throw new Error('再設定リンクが無効、または有効期限切れです');
+  }
+
+  const password = String(params.password || '');
+  if (password.length < 10 || password.length > 256) {
+    throw new Error('パスワードは10文字以上で入力してください');
+  }
+
+  return withScriptLock(() => {
+    if (cache.get(latestTokenKey) !== tokenHash) {
+      throw new Error('再設定リンクが無効、または有効期限切れです');
+    }
+    const sheet = getUserSheet();
+    const rows = getUserRows(sheet);
+    const rowIndex = rows.findIndex(row =>
+      String(row[0] || '').trim().toLowerCase() === email);
+    if (rowIndex < 0) {
+      cache.remove(tokenKey);
+      cache.remove(latestTokenKey);
+      throw new Error('再設定リンクが無効、または有効期限切れです');
+    }
+
+    const rowNumber = rowIndex + 2;
+    const salt = newOpaqueToken();
+    const passwordHash = derivePasswordHash(password, salt);
+    sheet.getRange(rowNumber, 2, 1, 2).setValues([[salt, passwordHash]]);
+    sheet.getRange(rowNumber, 9, 1, 2).clearContent();
+    cache.remove(tokenKey);
+    cache.remove(latestTokenKey);
+    return { success: true };
+  });
 }
 
 function completeRegistration(params) {
@@ -868,7 +1029,8 @@ function completeRegistration(params) {
     const row = [
       email, salt, passwordHash, safeSheetText(nickname), safeSheetText(name),
       safeSheetText(grade), safeSheetText(className),
-      new Date(), sha256Hex(sessionToken), expiresAt
+      new Date(), sha256Hex(sessionToken), expiresAt,
+      'none', '', '', false
     ];
     sheet.appendRow(row);
     cache.remove('registration_token_' + tokenHash);
@@ -883,37 +1045,81 @@ function completeRegistration(params) {
   }
 }
 
-function loginUser(emailValue, password) {
-  const email = normalizeEmail(emailValue);
-  if (String(password || '').length > 256) {
-    throw new Error('メールアドレスまたはパスワードが正しくありません');
+function logLoginAttempt(email, clientInfo, status) {
+  try {
+    withScriptLock(() => {
+      const spreadsheet = requireSpreadsheetId();
+      let sheet = spreadsheet.getSheetByName('loginLog');
+      if (!sheet) sheet = spreadsheet.insertSheet('loginLog');
+      const headers = sheet.getRange(1, 1, 1, LOGIN_LOG_HEADERS.length).getValues()[0];
+      if (sheet.getLastRow() === 0) {
+        sheet.getRange(1, 1, 1, LOGIN_LOG_HEADERS.length).setValues([LOGIN_LOG_HEADERS]);
+      } else if (LOGIN_LOG_HEADERS.some((header, index) =>
+        String(headers[index] || '').trim() !== header)) {
+        throw new Error('loginLogシートの1行目が想定した列名と一致しません');
+      }
+
+      const ip = String(clientInfo && clientInfo.ip || '').slice(0, 100);
+      const userAgent = String(clientInfo && clientInfo.userAgent || '').slice(0, 500);
+      sheet.appendRow([
+        new Date(),
+        safeSheetText(email),
+        safeSheetText(ip || '取得不可'),
+        status,
+        safeSheetText(userAgent)
+      ]);
+    });
+  } catch (error) {
+    Logger.log('Login attempt logging failed: ' +
+      String(error && error.stack || error).slice(0, 1000));
   }
-  const rateKey = 'login_attempt_' + sha256Hex(email);
-  checkRateLimit(rateKey, 5, 900);
-  const sheet = getUserSheet();
-  const rows = getUserRows(sheet);
-  let rowIndex = -1;
-  rows.forEach((candidate, index) => {
-    if (String(candidate[0] || '').trim().toLowerCase() === email) rowIndex = index;
-  });
-  const row = rowIndex < 0 ? null : rows[rowIndex];
-  const salt = row ? String(row[1] || '') : DUMMY_PASSWORD_SALT;
-  const passwordHash = derivePasswordHash(String(password || ''), salt);
-  const hashMatches = constantTimeEquals(
-    row ? String(row[2] || '') : '0'.repeat(64),
-    passwordHash
-  );
-  if (!row || !hashMatches) {
-    throw new Error('メールアドレスまたはパスワードが正しくありません');
+}
+
+function loginUser(emailValue, password, clientInfo) {
+  let email = String(emailValue || '').trim().toLowerCase();
+  let status = '失敗';
+  try {
+    email = normalizeEmail(emailValue);
+    if (String(password || '').length > 256) {
+      throw new Error('メールアドレスまたはパスワードが正しくありません');
+    }
+    const rateKey = 'login_attempt_' + sha256Hex(email);
+    checkRateLimit(rateKey, 5, 900);
+    const sheet = getUserSheet();
+    const rows = getUserRows(sheet);
+    let rowIndex = -1;
+    rows.forEach((candidate, index) => {
+      if (String(candidate[0] || '').trim().toLowerCase() === email) rowIndex = index;
+    });
+    const row = rowIndex < 0 ? null : rows[rowIndex];
+    const salt = row ? String(row[1] || '') : DUMMY_PASSWORD_SALT;
+    const passwordHash = derivePasswordHash(String(password || ''), salt);
+    const hashMatches = constantTimeEquals(
+      row ? String(row[2] || '') : '0'.repeat(64),
+      passwordHash
+    );
+    if (!row || !hashMatches) {
+      throw new Error('メールアドレスまたはパスワードが正しくありません');
+    }
+
+    const penalty = getActiveUserPenalty(row);
+    if (penalty) {
+      status = '停止中';
+      throw new Error(userPenaltyMessage(penalty));
+    }
+
+    CacheService.getScriptCache().remove(rateKey);
+    const session = withScriptLock(() => setUserSession(sheet, rowIndex + 2));
+    status = '成功';
+    return {
+      success: true,
+      token: session.token,
+      expiresAt: session.expiresAt,
+      profile: publicUserProfile(row)
+    };
+  } finally {
+    logLoginAttempt(email, clientInfo || {}, status);
   }
-  CacheService.getScriptCache().remove(rateKey);
-  const session = setUserSession(sheet, rowIndex + 2);
-  return {
-    success: true,
-    token: session.token,
-    expiresAt: session.expiresAt,
-    profile: publicUserProfile(row)
-  };
 }
 
 function logoutUser(session) {
@@ -925,6 +1131,131 @@ function logoutUser(session) {
   );
   if (rowIndex >= 0) sheet.getRange(rowIndex + 2, 9, 1, 2).clearContent();
   return { success: true };
+}
+
+function updateMyProfile(session, profileData) {
+  const nickname = String(profileData.nickname || '').trim();
+  const grade = String(profileData.grade || '').trim();
+  const className = String(profileData.className || '').trim();
+  if (!nickname || nickname.length > 40 || !grade || grade.length > 40 ||
+      !className || className.length > 40 ||
+      typeof profileData.showNickname !== 'boolean') {
+    throw new Error('ニックネーム、学年、クラスを正しく入力してください');
+  }
+
+  return withScriptLock(() => {
+    const sheet = getUserSheet();
+    const rows = getUserRows(sheet);
+    const rowIndex = rows.findIndex(row =>
+      String(row[0] || '').trim().toLowerCase() === session.email &&
+      constantTimeEquals(String(row[8] || ''), session.tokenHash));
+    if (rowIndex < 0) throw new Error('ログインの有効期限が切れました');
+    const rowNumber = rowIndex + 2;
+    sheet.getRange(rowNumber, 4).setValue(safeSheetText(nickname));
+    sheet.getRange(rowNumber, 6, 1, 2).setValues([[
+      safeSheetText(grade),
+      safeSheetText(className)
+    ]]);
+    sheet.getRange(rowNumber, 14).setValue(profileData.showNickname);
+    const updated = rows[rowIndex].slice();
+    updated[3] = safeSheetText(nickname);
+    updated[5] = safeSheetText(grade);
+    updated[6] = safeSheetText(className);
+    updated[13] = profileData.showNickname;
+    return { success: true, profile: publicUserProfile(updated) };
+  });
+}
+
+function getMyPosts(userEmail) {
+  return getAuthenticatedData(userEmail, false).filter(post => post.canEdit);
+}
+
+function deleteMyAccount(session, password) {
+  const suppliedPassword = String(password || '');
+  if (suppliedPassword.length > 256) throw new Error('現在のパスワードが正しくありません');
+  return withScriptLock(() => {
+    const spreadsheet = requireSpreadsheetId();
+    const sheet = getUserSheet();
+    const rows = getUserRows(sheet);
+    const rowIndex = rows.findIndex(row =>
+      String(row[0] || '').trim().toLowerCase() === session.email &&
+      constantTimeEquals(String(row[8] || ''), session.tokenHash));
+    if (rowIndex < 0) throw new Error('ログインの有効期限が切れました');
+
+    const row = rows[rowIndex];
+    const passwordHash = derivePasswordHash(suppliedPassword, String(row[1] || ''));
+    if (!constantTimeEquals(String(row[2] || ''), passwordHash)) {
+      throw new Error('現在のパスワードが正しくありません');
+    }
+
+    const cache = CacheService.getScriptCache();
+    const latestResetKey = 'password_reset_latest_' + sha256Hex(session.email);
+    const latestResetHash = cache.get(latestResetKey);
+    if (latestResetHash) cache.remove('password_reset_token_' + latestResetHash);
+    cache.remove(latestResetKey);
+    sheet.deleteRow(rowIndex + 2);
+    const voteSheet = spreadsheet.getSheetByName('voteList');
+    if (voteSheet && voteSheet.getLastRow() > 1) {
+      const userHash = sha256Hex(session.email);
+      for (let rowNumber = voteSheet.getLastRow(); rowNumber >= 2; rowNumber--) {
+        if (String(voteSheet.getRange(rowNumber, 2).getValue()) === userHash) {
+          voteSheet.deleteRow(rowNumber);
+        }
+      }
+    }
+    return { success: true };
+  });
+}
+
+function adminListUsers(adminToken) {
+  requireAdminSession(adminToken);
+  return getUserRows(getUserSheet()).map(row => ({
+    email: String(row[0] || ''),
+    nickname: String(row[3] || ''),
+    name: String(row[4] || ''),
+    grade: String(row[5] || ''),
+    className: String(row[6] || ''),
+    penaltyType: String(row[10] || 'none'),
+    penaltyUntil: row[11] instanceof Date && Number.isFinite(row[11].getTime())
+      ? row[11].toISOString()
+      : '',
+    warningMessage: String(row[12] || ''),
+    showNickname: row[13] === true || String(row[13] || '').toLowerCase() === 'true'
+  }));
+}
+
+function adminSetUserPenalty(emailValue, penaltyData, adminToken) {
+  requireAdminSession(adminToken);
+  const email = normalizeEmail(emailValue);
+  const type = String(penaltyData.type || '');
+  const warning = String(penaltyData.warningMessage || '').trim();
+  if (!['none', 'temporary', 'permanent'].includes(type)) {
+    throw new Error('停止区分が正しくありません');
+  }
+  if (warning.length > 500) throw new Error('警告メッセージは500文字以内で入力してください');
+
+  let until = '';
+  if (type === 'temporary') {
+    until = new Date(String(penaltyData.until || ''));
+    if (!Number.isFinite(until.getTime()) || until.getTime() <= Date.now()) {
+      throw new Error('解除日時は未来の日時を指定してください');
+    }
+  }
+
+  return withScriptLock(() => {
+    const sheet = getUserSheet();
+    const rows = getUserRows(sheet);
+    const rowIndex = rows.findIndex(row =>
+      String(row[0] || '').trim().toLowerCase() === email);
+    if (rowIndex < 0) throw new Error('ユーザーが見つかりません');
+    const rowNumber = rowIndex + 2;
+    sheet.getRange(rowNumber, 11, 1, 3).setValues([[
+      type,
+      until,
+      safeSheetText(warning)
+    ]]);
+    return { success: true };
+  });
 }
 
 function issueAdminSession() {
@@ -964,11 +1295,20 @@ function doPost(e) {
       case 'requestRegistration':
         return jsonResponse(requestRegistration(params.email));
 
+      case 'requestPasswordReset':
+        return jsonResponse(requestPasswordReset(params.email));
+
+      case 'completePasswordReset':
+        return jsonResponse(completePasswordReset(params));
+
       case 'completeRegistration':
         return jsonResponse(completeRegistration(params));
 
       case 'login':
-        return jsonResponse(loginUser(params.email, params.password));
+        return jsonResponse(loginUser(params.email, params.password, {
+          ip: params.clientIp,
+          userAgent: params.userAgent
+        }));
 
       case 'verifySession': {
         const session = requireUserSession(params.sessionToken);
@@ -981,6 +1321,22 @@ function doPost(e) {
 
       case 'logout':
         return jsonResponse(logoutUser(requireUserSession(params.sessionToken)));
+
+      case 'updateMyProfile': {
+        const session = requireUserSession(params.sessionToken);
+        const profileData = JSON.parse(params.profileData || '{}');
+        return jsonResponse(updateMyProfile(session, profileData));
+      }
+
+      case 'getMyPosts': {
+        const session = requireUserSession(params.sessionToken);
+        return jsonResponse({ result: getMyPosts(session.email) });
+      }
+
+      case 'deleteMyAccount': {
+        const session = requireUserSession(params.sessionToken);
+        return jsonResponse(deleteMyAccount(session, params.password));
+      }
 
       case 'getData': {
         const session = requireUserSession(params.sessionToken);
@@ -1006,6 +1362,20 @@ function doPost(e) {
         requireUserSession(params.sessionToken);
         revokeAdminSession(params.adminToken);
         return jsonResponse({ success: true });
+
+      case 'adminListUsers':
+        requireUserSession(params.sessionToken);
+        return jsonResponse({ result: adminListUsers(params.adminToken) });
+
+      case 'adminSetUserPenalty': {
+        requireUserSession(params.sessionToken);
+        const penaltyData = JSON.parse(params.penaltyData || '{}');
+        return jsonResponse(adminSetUserPenalty(
+          params.email,
+          penaltyData,
+          params.adminToken
+        ));
+      }
 
       case 'uploadFileAndRecord':
         const uploader = requireUserSession(params.sessionToken);

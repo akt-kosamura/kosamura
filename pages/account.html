@@ -19,6 +19,15 @@
       <label for="loginPassword">パスワード</label>
       <input id="loginPassword" type="password" autocomplete="current-password" required>
       <button type="submit">ログイン</button>
+      <a id="forgotPasswordLink" href="#mode=forgot">パスワードを忘れた方はこちら</a>
+    </form>
+
+    <form id="resetRequestForm" class="secondary-form" hidden>
+      <h2>パスワード再設定</h2>
+      <label for="resetEmail">登録済みメールアドレス</label>
+      <input id="resetEmail" type="email" autocomplete="email" required>
+      <button type="submit">再設定リンクを送信</button>
+      <a href="#mode=login" class="back-to-login">ログインに戻る</a>
     </form>
 
     <form id="requestForm" class="secondary-form">
@@ -42,6 +51,14 @@
       <input id="className" type="text" maxlength="40" required>
       <button type="submit">登録してログイン</button>
     </form>
+
+    <form id="passwordResetForm" hidden>
+      <label for="newPassword">新しいパスワード（10文字以上）</label>
+      <input id="newPassword" type="password" autocomplete="new-password" minlength="10" required>
+      <label for="confirmNewPassword">新しいパスワード（確認）</label>
+      <input id="confirmNewPassword" type="password" autocomplete="new-password" minlength="10" required>
+      <button type="submit">パスワードを再設定</button>
+    </form>
   </main>
   <script src="../assets/js/api.js"></script>
   <script>
@@ -49,8 +66,9 @@
       const params = new URLSearchParams(location.search);
       const fragmentParams = new URLSearchParams(location.hash.replace(/^#/, ''));
       const token = fragmentParams.get('token') || params.get('token') || '';
-      const isRegistrationMode =
-        fragmentParams.get('mode') === 'register' || params.get('mode') === 'register';
+      const mode = fragmentParams.get('mode') || params.get('mode') || '';
+      const isRegistrationMode = mode === 'register';
+      const isPasswordResetMode = mode === 'reset';
       if (fragmentParams.has('token') || params.has('token')) {
         const cleanedParams = new URLSearchParams(location.search);
         cleanedParams.delete('token');
@@ -63,13 +81,28 @@
       const loginForm = document.getElementById('loginForm');
       const requestForm = document.getElementById('requestForm');
       const registerForm = document.getElementById('registerForm');
+      const resetRequestForm = document.getElementById('resetRequestForm');
+      const passwordResetForm = document.getElementById('passwordResetForm');
+      const forgotPasswordLink = document.getElementById('forgotPasswordLink');
       const status = document.getElementById('status');
 
       if (isRegistration) {
         document.getElementById('pageTitle').textContent = 'アカウント登録';
         loginForm.hidden = true;
         requestForm.hidden = true;
+        resetRequestForm.hidden = true;
         registerForm.hidden = false;
+      } else if (isPasswordResetMode && token) {
+        document.getElementById('pageTitle').textContent = 'パスワード再設定';
+        loginForm.hidden = true;
+        requestForm.hidden = true;
+        resetRequestForm.hidden = true;
+        passwordResetForm.hidden = false;
+      } else if (mode === 'forgot') {
+        document.getElementById('pageTitle').textContent = 'パスワード再設定';
+        loginForm.hidden = true;
+        requestForm.hidden = true;
+        resetRequestForm.hidden = false;
       }
 
       function showStatus(message, isError) {
@@ -77,12 +110,47 @@
         status.className = isError ? 'error' : 'success';
       }
 
-      if (isRegistrationMode && !token) {
-        document.getElementById('pageTitle').textContent = 'アカウント登録';
+      const loginNotice = sessionStorage.getItem('kosamura_login_notice');
+      if (loginNotice) {
+        showStatus(loginNotice, true);
+        sessionStorage.removeItem('kosamura_login_notice');
+      }
+
+      if ((isRegistrationMode || isPasswordResetMode) && !token) {
+        document.getElementById('pageTitle').textContent =
+          isRegistrationMode ? 'アカウント登録' : 'パスワード再設定';
+        loginForm.hidden = true;
+        requestForm.hidden = !isRegistrationMode;
+        resetRequestForm.hidden = !isPasswordResetMode;
+        showStatus(
+          isRegistrationMode
+            ? '登録リンクが無効、または有効期限切れです。登録リンクを再送信してください。'
+            : '再設定リンクが無効、または有効期限切れです。再設定リンクを再送信してください。',
+          true
+        );
+      }
+
+      forgotPasswordLink.addEventListener('click', event => {
+        event.preventDefault();
+        document.getElementById('pageTitle').textContent = 'パスワード再設定';
         loginForm.hidden = true;
         requestForm.hidden = true;
-        showStatus('登録リンクが無効、または有効期限切れです。登録リンクを再送信してください。', true);
-      }
+        registerForm.hidden = true;
+        passwordResetForm.hidden = true;
+        resetRequestForm.hidden = false;
+        showStatus('', false);
+      });
+
+      resetRequestForm.addEventListener('click', event => {
+        if (event.target.closest('.back-to-login')) {
+          event.preventDefault();
+          document.getElementById('pageTitle').textContent = 'ログイン';
+          loginForm.hidden = false;
+          requestForm.hidden = false;
+          resetRequestForm.hidden = true;
+          showStatus('', false);
+        }
+      });
 
       function getNextUrl() {
         const next = params.get('next');
@@ -110,7 +178,11 @@
         try {
           const result = await window.kosamuraAPI.login(
             document.getElementById('loginEmail').value,
-            document.getElementById('loginPassword').value
+            document.getElementById('loginPassword').value,
+            {
+              publicIP: window.KOSAMURA_PUBLIC_IP || '',
+              userAgent: navigator.userAgent || ''
+            }
           );
           saveLogin(result);
         } catch (error) {
@@ -131,6 +203,51 @@
           );
           showStatus('許可されたメールアドレスの場合、登録リンクを送信しました。', false);
           requestForm.reset();
+        } catch (error) {
+          showStatus(error.message, true);
+        } finally {
+          button.disabled = false;
+        }
+      });
+
+      resetRequestForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        const button = resetRequestForm.querySelector('button[type="submit"]');
+        button.disabled = true;
+        showStatus('送信しています…', false);
+        try {
+          await window.kosamuraAPI.requestPasswordReset(
+            document.getElementById('resetEmail').value
+          );
+          showStatus('登録済みの場合、再設定リンクを送信しました。', false);
+          resetRequestForm.reset();
+        } catch (error) {
+          showStatus(error.message, true);
+        } finally {
+          button.disabled = false;
+        }
+      });
+
+      passwordResetForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        const password = document.getElementById('newPassword').value;
+        const confirmation = document.getElementById('confirmNewPassword').value;
+        if (password !== confirmation) {
+          showStatus('パスワードが一致しません。', true);
+          return;
+        }
+        const button = passwordResetForm.querySelector('button[type="submit"]');
+        button.disabled = true;
+        showStatus('更新しています…', false);
+        try {
+          await window.kosamuraAPI.completePasswordReset(token, password);
+          passwordResetForm.hidden = true;
+          loginForm.hidden = false;
+          requestForm.hidden = false;
+          document.getElementById('pageTitle').textContent = 'ログイン';
+          document.getElementById('newPassword').value = '';
+          document.getElementById('confirmNewPassword').value = '';
+          showStatus('パスワードを再設定しました。新しいパスワードでログインしてください。', false);
         } catch (error) {
           showStatus(error.message, true);
         } finally {

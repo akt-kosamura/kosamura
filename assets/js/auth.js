@@ -1,17 +1,35 @@
 (function () {
   document.documentElement.style.visibility = 'hidden';
 
-  function accountPageUrl() {
+  function appPageUrl(page) {
     const script = document.currentScript ||
       document.querySelector('script[src*="/assets/js/auth.js"]');
-    return new URL('../../pages/account.html', script.src);
+    const scriptUrl = new URL(script.src, window.location.href);
+    const marker = '/assets/js/auth.js';
+    const markerIndex = scriptUrl.pathname.lastIndexOf(marker);
+    if (scriptUrl.protocol !== 'file:' && markerIndex >= 0) {
+      const appRoot = scriptUrl.pathname.slice(0, markerIndex);
+      return new URL(appRoot + '/' + page, scriptUrl.origin);
+    }
+    return new URL('../../' + page, scriptUrl);
+  }
+
+  function accountPageUrl() {
+    return appPageUrl('pages/account.html');
   }
 
   function showSessionControls(profile) {
     const nav = document.querySelector('header nav ul');
     if (!nav || nav.querySelector('[data-session-control]')) return;
+    const myPageItem = document.createElement('li');
+    myPageItem.dataset.sessionControl = 'true';
+    const myPageLink = document.createElement('a');
+    myPageLink.href = appPageUrl('pages/mypage.html').href;
+    myPageLink.textContent = 'マイページ';
+    myPageItem.appendChild(myPageLink);
+    nav.appendChild(myPageItem);
+
     const item = document.createElement('li');
-    item.dataset.sessionControl = 'true';
     const button = document.createElement('button');
     button.type = 'button';
     button.textContent = `${profile.nickname || profile.email} · ログアウト`;
@@ -47,7 +65,10 @@
     }));
   }
 
-  requireLogin().catch(() => {
+  requireLogin().catch(error => {
+    if (/停止/.test(String(error && error.message || ''))) {
+      sessionStorage.setItem('kosamura_login_notice', error.message);
+    }
     const accountUrl = accountPageUrl();
     const next = window.location.pathname + window.location.search + window.location.hash;
     accountUrl.searchParams.set('next', next);

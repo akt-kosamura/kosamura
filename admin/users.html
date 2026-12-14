@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="kosamura-api-base" content="https://script.google.com/macros/s/AKfycbzS-uZ4c1OMBcCSq38G1Vx7a04BO3R7n7SLRJNVGSRS4AcjuYlDPSzTYDhMbpVebAnJ/exec">
+  <title>ユーザー管理 - 考査村</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #263445;
+      background: #f4f6f9;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; grid-template-columns: 220px 1fr; }
+    aside { padding: 22px 16px; background: #fff; border-right: 1px solid #e1e7ef; }
+    aside a { display: block; padding: 9px 10px; color: #263445; text-decoration: none; }
+    aside a.active { background: #e8f1fc; border-radius: 7px; font-weight: 700; }
+    main { padding: 28px; min-width: 0; }
+    h1 { margin-top: 0; }
+    #status { min-height: 1.5em; white-space: pre-line; }
+    .user-card { margin: 14px 0; padding: 18px; border: 1px solid #e1e7ef; border-radius: 10px; background: #fff; }
+    .user-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+    .user-email { font-weight: 700; overflow-wrap: anywhere; }
+    .user-meta { color: #667085; }
+    .settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    label { display: grid; gap: 5px; font-size: 0.9rem; font-weight: 600; }
+    input, select, textarea, button { font: inherit; }
+    input, select, textarea { width: 100%; padding: 8px; border: 1px solid #c8d2e0; border-radius: 6px; }
+    textarea { min-height: 72px; resize: vertical; }
+    .warning-field { grid-column: 1 / -1; }
+    button { padding: 8px 14px; border: 0; border-radius: 6px; background: #0969da; color: #fff; cursor: pointer; }
+    button:disabled { opacity: 0.65; cursor: wait; }
+    .save-row { display: flex; justify-content: flex-end; margin-top: 12px; }
+    .error { color: #b42318; }
+    @media (max-width: 700px) {
+      body { display: block; }
+      aside { border-right: 0; border-bottom: 1px solid #e1e7ef; }
+      main { padding: 18px; }
+      .settings { grid-template-columns: 1fr; }
+      .warning-field { grid-column: auto; }
+    }
+  </style>
+</head>
+<body>
+  <aside>
+    <a href="../index.html">ホーム</a>
+    <a href="admin.html">投稿管理</a>
+    <a href="users.html" class="active">ユーザー管理</a>
+    <a href="../pages/mypage.html">マイページ</a>
+    <a href="#" id="adminLogout">管理者ログアウト</a>
+  </aside>
+  <main id="main-content" style="display:none">
+    <h1>ユーザー管理</h1>
+    <p id="status" role="status" aria-live="polite"></p>
+    <div id="users">読み込み中…</div>
+  </main>
+  <script src="../assets/js/api.js"></script>
+  <script src="../assets/js/auth.js"></script>
+  <script>
+    (function () {
+      const usersElement = document.getElementById('users');
+      const statusElement = document.getElementById('status');
+      let initialized = false;
+
+      function escapeHtml(value) {
+        return String(value == null ? '' : value).replace(/[&<>"']/g, character => ({
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          '"': '&quot;',
+          "'": '&#39;'
+        })[character]);
+      }
+
+      function localDateTime(value) {
+        if (!value) return '';
+        const date = new Date(value);
+        if (!Number.isFinite(date.getTime())) return '';
+        return new Date(date.getTime() - date.getTimezoneOffset() * 60000)
+          .toISOString().slice(0, 16);
+      }
+
+      function showStatus(message, isError) {
+        statusElement.textContent = message;
+        statusElement.className = isError ? 'error' : '';
+      }
+
+      async function loadUsers() {
+        if (initialized) return;
+        initialized = true;
+        try {
+          if (!(await window.kosamuraAPI.verifyAdminSession())) {
+            window.location.replace('admin.html');
+            return;
+          }
+          const users = await window.kosamuraAPI.adminListUsers();
+          if (!users.length) {
+            usersElement.textContent = '登録ユーザーはいません。';
+            return;
+          }
+          usersElement.innerHTML = users.map(user => `
+            <section class="user-card" data-email="${escapeHtml(user.email)}">
+              <div class="user-heading">
+                <span class="user-email">${escapeHtml(user.email)}</span>
+                <span class="user-meta">${escapeHtml(user.nickname)} / ${escapeHtml(user.grade)} ${escapeHtml(user.className)}</span>
+              </div>
+              <div class="settings">
+                <label>利用状態
+                  <select class="penalty-type">
+                    <option value="none" ${user.penaltyType === 'none' ? 'selected' : ''}>なし（通常）</option>
+                    <option value="temporary" ${user.penaltyType === 'temporary' ? 'selected' : ''}>期間限定の利用禁止</option>
+                    <option value="permanent" ${user.penaltyType === 'permanent' ? 'selected' : ''}>永久停止</option>
+                  </select>
+                </label>
+                <label>解除日時（期間限定の場合）
+                  <input class="penalty-until" type="datetime-local" value="${localDateTime(user.penaltyUntil)}">
+                </label>
+                <label class="warning-field">警告メッセージ
+                  <textarea class="warning-message" maxlength="500">${escapeHtml(user.warningMessage)}</textarea>
+                </label>
+              </div>
+              <div class="save-row"><button type="button" class="save-penalty">保存</button></div>
+            </section>
+          `).join('');
+        } catch (error) {
+          initialized = false;
+          usersElement.textContent = '';
+          showStatus(error.message || 'ユーザー一覧を取得できませんでした。', true);
+        }
+      }
+
+      usersElement.addEventListener('click', async event => {
+        const button = event.target.closest('.save-penalty');
+        if (!button) return;
+        const card = button.closest('.user-card');
+        const type = card.querySelector('.penalty-type').value;
+        const untilInput = card.querySelector('.penalty-until').value;
+        const warningMessage = card.querySelector('.warning-message').value;
+        if (type === 'temporary' && !untilInput) {
+          showStatus('期間限定の場合は解除日時を指定してください。', true);
+          return;
+        }
+
+        button.disabled = true;
+        showStatus('保存しています…', false);
+        try {
+          await window.kosamuraAPI.adminSetUserPenalty(card.dataset.email, {
+            type,
+            until: type === 'temporary' ? new Date(untilInput).toISOString() : '',
+            warningMessage
+          });
+          showStatus('設定を保存しました。', false);
+        } catch (error) {
+          showStatus(error.message || '設定を保存できませんでした。', true);
+        } finally {
+          button.disabled = false;
+        }
+      });
+
+      document.getElementById('adminLogout').addEventListener('click', async event => {
+        event.preventDefault();
+        try {
+          await window.kosamuraAPI.logout();
+        } finally {
+          window.location.replace('../pages/account.html');
+        }
+      });
+
+      window.addEventListener('kosamura:authenticated', loadUsers, { once: true });
+      if (window.kosamuraCurrentUser) loadUsers();
+    })();
+  </script>
+</body>
+</html>

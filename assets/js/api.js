@@ -54,8 +54,21 @@ class KosamuraAPI {
     return result;
   }
 
-  async login(email, password) {
-    const result = await this._post('login', { email, password }, { auth: false });
+  async requestPasswordReset(email) {
+    return this._post('requestPasswordReset', { email }, { auth: false });
+  }
+
+  async completePasswordReset(token, password) {
+    return this._post('completePasswordReset', { token, password }, { auth: false });
+  }
+
+  async login(email, password, clientInfo = {}) {
+    const result = await this._post('login', {
+      email,
+      password,
+      clientIp: clientInfo.publicIP || clientInfo.ip || '',
+      userAgent: clientInfo.userAgent || ''
+    }, { auth: false });
     this._clearVoteState();
     return result;
   }
@@ -90,10 +103,7 @@ class KosamuraAPI {
         }
       }
     } finally {
-      localStorage.removeItem('kosamura_session_token');
-      localStorage.removeItem('kosamura_user_profile');
-      localStorage.removeItem('kosamura_admin_token');
-      localStorage.removeItem('admin_auth');
+      this.clearLocalSession();
     }
     if (logoutError) throw logoutError;
   }
@@ -108,6 +118,43 @@ class KosamuraAPI {
     const response = await this._post('getStats');
     if (!response.result) throw new Error('統計情報を取得できませんでした');
     return response.result;
+  }
+
+  async updateMyProfile(profileData) {
+    const response = await this._post('updateMyProfile', { profileData });
+    if (!response.profile) throw new Error('プロフィールを更新できませんでした');
+    localStorage.setItem('kosamura_user_profile', JSON.stringify(response.profile));
+    return response.profile;
+  }
+
+  async getMyPosts() {
+    const response = await this._post('getMyPosts');
+    if (!Array.isArray(response.result)) throw new Error('自分の投稿を取得できませんでした');
+    return response.result;
+  }
+
+  async deleteMyAccount(password) {
+    const response = await this._post('deleteMyAccount', { password });
+    if (response.success !== true) throw new Error('アカウントを削除できませんでした');
+    this.clearLocalSession();
+    return response;
+  }
+
+  clearLocalSession() {
+    localStorage.removeItem('kosamura_session_token');
+    localStorage.removeItem('kosamura_user_profile');
+    localStorage.removeItem('kosamura_admin_token');
+    localStorage.removeItem('admin_auth');
+  }
+
+  async adminListUsers() {
+    const response = await this._post('adminListUsers', {}, { adminToken: true });
+    if (!Array.isArray(response.result)) throw new Error('ユーザー一覧を取得できませんでした');
+    return response.result;
+  }
+
+  async adminSetUserPenalty(email, penaltyData) {
+    return this._post('adminSetUserPenalty', { email, penaltyData }, { adminToken: true });
   }
 
   async uploadFileAndRecord(

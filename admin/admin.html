@@ -356,6 +356,7 @@
              <li><a href="../ph-index.html">> スマホ版</a></li>
         <li style="border-top: 1px solid #ccc; margin-top: 15px; padding-top: 15px;"></li>
         <li><a href="admin.html" class="active">> 投稿管理システム</a></li>
+      <li><a href="users.html">> ユーザー管理</a></li>
       <li><a href="password-generator.html">> ハッシュ値変換ツール</a></li>
       <li class="logout-link"><a href="#" onclick="logout(); return false;">> ログアウト</a></li>
     </ul>
@@ -592,10 +593,9 @@
     
     function logout() {
       if (!confirm('ログアウトしますか？')) return;
-      window.kosamuraAPI.adminLogout()
-        .then(checkAuth)
-        .then(() => alert('ログアウトしました'))
-        .catch(error => alert(error.message));
+      window.kosamuraAPI.logout()
+        .catch(error => console.error('ログアウトに失敗しました:', error))
+        .finally(() => window.location.replace('../pages/account.html'));
     }
     
     window.onload = () => { checkAuth().catch(console.error); };

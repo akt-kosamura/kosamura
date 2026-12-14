@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="kosamura-api-base" content="https://script.google.com/macros/s/AKfycbzS-uZ4c1OMBcCSq38G1Vx7a04BO3R7n7SLRJNVGSRS4AcjuYlDPSzTYDhMbpVebAnJ/exec">
+  <title>マイページ - 考査村</title>
+  <link rel="stylesheet" href="../assets/css/common.css">
+  <style>
+    body { padding: 82px 20px 36px; }
+    main { width: min(100%, 900px); margin: 0 auto; }
+    h1 { margin: 18px 0; }
+    section { margin: 18px 0; padding: 20px; border: 1px solid #e1e7ef; border-radius: 12px; background: #fff; }
+    form { display: grid; gap: 10px; }
+    label { display: grid; gap: 6px; font-weight: 600; }
+    input[type="text"], input[type="password"] { width: 100%; max-width: 420px; min-height: 42px; padding: 8px 10px; border: 1px solid #c8d2e0; border-radius: 7px; font: inherit; }
+    input[type="checkbox"] { width: auto; }
+    button { min-height: 40px; padding: 8px 14px; border: 0; border-radius: 7px; background: #0969da; color: #fff; font: inherit; cursor: pointer; }
+    button:disabled { opacity: 0.6; cursor: wait; }
+    #status { min-height: 1.5em; white-space: pre-line; }
+    .post-list { display: grid; gap: 10px; }
+    .post-card { padding: 14px; border: 1px solid #e1e7ef; border-radius: 8px; }
+    .post-card h3 { margin: 0 0 8px; font-size: 1rem; }
+    .post-meta { color: #667085; font-size: 0.9rem; }
+    .post-actions { display: flex; gap: 8px; margin-top: 10px; }
+    .post-actions a, .post-actions button { padding: 6px 10px; }
+    .post-actions a { display: inline-flex; align-items: center; border-radius: 7px; background: #eef4fb; color: #164b87; text-decoration: none; }
+    .danger-zone { border-color: #e7b6b3; }
+    .danger-zone button { background: #b42318; }
+    .error { color: #b42318; }
+    @media (max-width: 600px) {
+      body { padding: 72px 12px 24px; }
+      section { padding: 15px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="header-title">
+        <div class="site-title">秋高考査村</div>
+        <div class="site-subtitle">マイページ</div>
+      </div>
+      <nav aria-label="メインナビゲーション">
+        <ul>
+          <li><a href="../index.html">ホーム</a></li>
+          <li><a href="table.html">考査一覧</a></li>
+          <li><a href="search.html">詳細検索</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content" style="display:none">
+    <h1>マイページ</h1>
+    <p id="status" role="status" aria-live="polite"></p>
+
+    <section>
+      <h2>登録情報</h2>
+      <form id="profileForm">
+        <label for="nickname">ニックネーム</label>
+        <input id="nickname" type="text" maxlength="40" required>
+        <label for="grade">学年</label>
+        <input id="grade" type="text" maxlength="40" required>
+        <label for="className">クラス</label>
+        <input id="className" type="text" maxlength="40" required>
+        <label><span><input id="showNickname" type="checkbox"> 投稿一覧にニックネームを表示する</span></label>
+        <button type="submit">登録情報を保存</button>
+      </form>
+    </section>
+
+    <section>
+      <h2>自分の投稿（<span id="postCount">0</span>件）</h2>
+      <div id="postList" class="post-list">読み込み中…</div>
+    </section>
+
+    <section class="danger-zone">
+      <h2>アカウント削除</h2>
+      <p>削除したアカウントは復元できません。投稿データは削除されません。</p>
+      <form id="deleteAccountForm">
+        <label for="currentPassword">現在のパスワード</label>
+        <input id="currentPassword" type="password" autocomplete="current-password" required>
+        <button type="submit">アカウントを削除</button>
+      </form>
+    </section>
+  </main>
+
+  <script src="../assets/js/api.js"></script>
+  <script src="../assets/js/auth.js"></script>
+  <script>
+    (function () {
+      const status = document.getElementById('status');
+      const profileForm = document.getElementById('profileForm');
+      const postList = document.getElementById('postList');
+      let currentProfile = null;
+
+      function escapeHtml(value) {
+        return String(value == null ? '' : value).replace(/[&<>"']/g, character => ({
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          '"': '&quot;',
+          "'": '&#39;'
+        })[character]);
+      }
+
+      function showStatus(message, isError) {
+        status.textContent = message;
+        status.className = isError ? 'error' : '';
+      }
+
+      async function loadPage(profile) {
+        if (!profile || currentProfile) return;
+        currentProfile = profile;
+        document.getElementById('nickname').value = profile.nickname || '';
+        document.getElementById('grade').value = profile.grade || '';
+        document.getElementById('className').value = profile.className || '';
+        document.getElementById('showNickname').checked = profile.showNickname === true;
+        try {
+          const posts = await window.kosamuraAPI.getMyPosts();
+          document.getElementById('postCount').textContent = String(posts.length);
+          if (!posts.length) {
+            postList.textContent = '投稿はありません。';
+            return;
+          }
+          postList.innerHTML = posts.map(post => `
+            <article class="post-card">
+              <h3>${escapeHtml(post.grade)} / ${escapeHtml(post.year)} / ${escapeHtml(post.type)} / ${escapeHtml(post.subject)}</h3>
+              <div class="post-meta">${escapeHtml(post.contentType)} · ${escapeHtml(post.date)}</div>
+              <p>${escapeHtml(post.comment)}</p>
+              <div class="post-actions">
+                <a href="search.html?editId=${encodeURIComponent(post.id)}">編集</a>
+                <button type="button" class="delete-post" data-id="${Number(post.id)}">削除</button>
+              </div>
+            </article>
+          `).join('');
+        } catch (error) {
+          postList.textContent = error.message || '投稿を取得できませんでした。';
+        }
+      }
+
+      window.addEventListener('kosamura:authenticated', event => {
+        loadPage(event.detail.profile);
+      }, { once: true });
+      if (window.kosamuraCurrentUser) loadPage(window.kosamuraCurrentUser);
+
+      profileForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        const button = profileForm.querySelector('button[type="submit"]');
+        button.disabled = true;
+        showStatus('保存しています…', false);
+        try {
+          currentProfile = await window.kosamuraAPI.updateMyProfile({
+            nickname: document.getElementById('nickname').value,
+            grade: document.getElementById('grade').value,
+            className: document.getElementById('className').value,
+            showNickname: document.getElementById('showNickname').checked
+          });
+          showStatus('登録情報を保存しました。', false);
+        } catch (error) {
+          showStatus(error.message || '登録情報を保存できませんでした。', true);
+        } finally {
+          button.disabled = false;
+        }
+      });
+
+      postList.addEventListener('click', async event => {
+        const button = event.target.closest('.delete-post');
+        if (!button) return;
+        const id = Number(button.dataset.id);
+        if (!Number.isSafeInteger(id) || id < 1 ||
+            !confirm('この投稿を削除しますか？')) return;
+        button.disabled = true;
+        try {
+          await window.kosamuraAPI.deletePost(id);
+          const posts = await window.kosamuraAPI.getMyPosts();
+          document.getElementById('postCount').textContent = String(posts.length);
+          if (!posts.length) {
+            postList.textContent = '投稿はありません。';
+          } else {
+            location.reload();
+          }
+        } catch (error) {
+          button.disabled = false;
+          showStatus(error.message || '投稿を削除できませんでした。', true);
+        }
+      });
+
+      document.getElementById('deleteAccountForm').addEventListener('submit', async event => {
+        event.preventDefault();
+        if (!confirm('アカウントを削除します。この操作は取り消せません。続行しますか？')) return;
+        const button = event.currentTarget.querySelector('button[type="submit"]');
+        button.disabled = true;
+        showStatus('アカウントを削除しています…', false);
+        try {
+          await window.kosamuraAPI.deleteMyAccount(
+            document.getElementById('currentPassword').value
+          );
+          location.replace(new URL('account.html', location.href).href);
+        } catch (error) {
+          showStatus(error.message || 'アカウントを削除できませんでした。', true);
+          button.disabled = false;
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
