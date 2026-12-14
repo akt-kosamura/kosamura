@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="kosamura-api-base" content="https://script.google.com/macros/s/AKfycbzS-uZ4c1OMBcCSq38G1Vx7a04BO3R7n7SLRJNVGSRS4AcjuYlDPSzTYDhMbpVebAnJ/exec">
+  <title>アカウント - 考査村</title>
+  <link rel="stylesheet" href="../assets/css/pages/account.css">
+</head>
+<body>
+  <main class="account-card">
+    <a class="brand" href="../index.html">秋高考査村</a>
+    <h1 id="pageTitle">ログイン</h1>
+    <p id="status" role="status" aria-live="polite"></p>
+
+    <form id="loginForm">
+      <label for="loginEmail">メールアドレス</label>
+      <input id="loginEmail" type="email" autocomplete="email" required>
+      <label for="loginPassword">パスワード</label>
+      <input id="loginPassword" type="password" autocomplete="current-password" required>
+      <button type="submit">ログイン</button>
+    </form>
+
+    <form id="requestForm" class="secondary-form">
+      <h2>新規登録</h2>
+      <label for="requestEmail">許可されたメールアドレス</label>
+      <input id="requestEmail" type="email" autocomplete="email" required>
+      <button type="submit" class="secondary-button">登録リンクを送信</button>
+    </form>
+
+    <form id="registerForm" hidden>
+      <label for="registerPassword">パスワード（10文字以上）</label>
+      <input id="registerPassword" type="password" autocomplete="new-password" minlength="10" required>
+      <label for="nickname">ニックネーム</label>
+      <input id="nickname" type="text" maxlength="40" autocomplete="nickname" required>
+      <label for="name">名前</label>
+      <input id="name" type="text" maxlength="80" autocomplete="name" required>
+      <label for="grade">学年</label>
+      <input id="grade" type="text" maxlength="40" required>
+      <label for="className">クラス</label>
+      <input id="className" type="text" maxlength="40" required>
+      <button type="submit">登録してログイン</button>
+    </form>
+  </main>
+  <script src="../assets/js/api.js"></script>
+  <script>
+    (function () {
+      const params = new URLSearchParams(location.search);
+      const fragmentParams = new URLSearchParams(location.hash.replace(/^#/, ''));
+      const token = fragmentParams.get('token') || params.get('token') || '';
+      const isRegistrationMode =
+        fragmentParams.get('mode') === 'register' || params.get('mode') === 'register';
+      if (fragmentParams.has('token') || params.has('token')) {
+        const cleanedParams = new URLSearchParams(location.search);
+        cleanedParams.delete('token');
+        cleanedParams.delete('mode');
+        const cleanedSearch = cleanedParams.toString();
+        history.replaceState(null, document.title,
+          location.pathname + (cleanedSearch ? '?' + cleanedSearch : ''));
+      }
+      const isRegistration = isRegistrationMode && !!token;
+      const loginForm = document.getElementById('loginForm');
+      const requestForm = document.getElementById('requestForm');
+      const registerForm = document.getElementById('registerForm');
+      const status = document.getElementById('status');
+
+      if (isRegistration) {
+        document.getElementById('pageTitle').textContent = 'アカウント登録';
+        loginForm.hidden = true;
+        requestForm.hidden = true;
+        registerForm.hidden = false;
+      }
+
+      function showStatus(message, isError) {
+        status.textContent = message;
+        status.className = isError ? 'error' : 'success';
+      }
+
+      if (isRegistrationMode && !token) {
+        document.getElementById('pageTitle').textContent = 'アカウント登録';
+        loginForm.hidden = true;
+        requestForm.hidden = true;
+        showStatus('登録リンクが無効、または有効期限切れです。登録リンクを再送信してください。', true);
+      }
+
+      function getNextUrl() {
+        const next = params.get('next');
+        if (!next || !next.startsWith('/kosamura/')) return '../index.html';
+        const target = new URL(next, location.origin);
+        if (target.origin !== location.origin || !target.pathname.startsWith('/kosamura/')) {
+          return '../index.html';
+        }
+        return target.href;
+      }
+
+      function saveLogin(result) {
+        localStorage.setItem('kosamura_session_token', result.token);
+        localStorage.setItem('kosamura_user_profile', JSON.stringify(result.profile));
+        localStorage.removeItem('kosamura_admin_token');
+        localStorage.removeItem('admin_auth');
+        location.replace(getNextUrl());
+      }
+
+      loginForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        const button = loginForm.querySelector('button');
+        button.disabled = true;
+        showStatus('ログインしています…', false);
+        try {
+          const result = await window.kosamuraAPI.login(
+            document.getElementById('loginEmail').value,
+            document.getElementById('loginPassword').value
+          );
+          saveLogin(result);
+        } catch (error) {
+          showStatus(error.message, true);
+        } finally {
+          button.disabled = false;
+        }
+      });
+
+      requestForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        const button = requestForm.querySelector('button');
+        button.disabled = true;
+        showStatus('送信しています…', false);
+        try {
+          await window.kosamuraAPI.requestRegistration(
+            document.getElementById('requestEmail').value
+          );
+          showStatus('許可されたメールアドレスの場合、登録リンクを送信しました。', false);
+          requestForm.reset();
+        } catch (error) {
+          showStatus(error.message, true);
+        } finally {
+          button.disabled = false;
+        }
+      });
+
+      registerForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        const button = registerForm.querySelector('button');
+        button.disabled = true;
+        showStatus('登録しています…', false);
+        try {
+          const result = await window.kosamuraAPI.completeRegistration({
+            token,
+            password: document.getElementById('registerPassword').value,
+            nickname: document.getElementById('nickname').value,
+            name: document.getElementById('name').value,
+            grade: document.getElementById('grade').value,
+            className: document.getElementById('className').value
+          });
+          saveLogin(result);
+        } catch (error) {
+          showStatus(error.message, true);
+        } finally {
+          button.disabled = false;
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
