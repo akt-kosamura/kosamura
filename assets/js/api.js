@@ -311,6 +311,57 @@ class KosamuraAPI {
   async openFileInNewTab(fileId) {
     const popup = window.open('about:blank', '_blank');
     if (!popup) throw new Error('ポップアップがブロックされました');
+    try {
+      if (popup.document) {
+        popup.document.write(`<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>サーバからデータを取得中</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background-color: #f8f9fa;
+      color: #333;
+    }
+    .spinner {
+      width: 44px;
+      height: 44px;
+      border: 4px solid #e0e0e0;
+      border-top: 4px solid #007bff;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin-bottom: 16px;
+    }
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    .message {
+      font-size: 16px;
+      font-weight: bold;
+      color: #444;
+    }
+  </style>
+</head>
+<body>
+  <div class="spinner"></div>
+  <div class="message">サーバからデータを取得中</div>
+</body>
+</html>`);
+        popup.document.close();
+      }
+    } catch (e) {
+      // Ignore if document.write fails
+    }
     popup.opener = null;
     try {
       const token = await this.getTemporaryAccessToken(fileId);
@@ -323,7 +374,7 @@ class KosamuraAPI {
       popup.location.replace(blobUrl);
       setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
     } catch (error) {
-      popup.close();
+      if (popup && !popup.closed) popup.close();
       throw error;
     }
   }
