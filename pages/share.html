@@ -19,60 +19,328 @@
   <link rel="stylesheet" href="../assets/css/common.css">
   <link rel="stylesheet" href="../assets/css/pages/index.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+  <style>
+    .share-card-wrap {
+      width: min(100%, 720px);
+      margin: 0 auto;
+    }
+    .share-lead {
+      font-size: 1.08rem;
+      color: #263445;
+      margin-bottom: 1.2em;
+      line-height: 1.7;
+      text-align: center;
+    }
+    .share-url-row {
+      margin: 1.2em 0 0.5em 0;
+      display: flex;
+      gap: 0.5em;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    .share-url-input {
+      width: 26em;
+      max-width: 100%;
+      font-size: 1rem;
+      padding: 0.55em 0.75em;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      background: #f9fafb;
+      color: #1f2937;
+      text-align: center;
+      box-sizing: border-box;
+    }
+    .copy-btn {
+      background: var(--accent, #1769d2);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 0.55em 1.25em;
+      font-size: 1rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5em;
+    }
+    .copy-toast-wrap {
+      height: 2.2em;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 1em;
+    }
+    #copyToast {
+      display: none;
+      opacity: 0;
+      background: #1f2937;
+      color: #fff;
+      padding: 0.35em 1em;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      min-width: 6em;
+      text-align: center;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .share-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1em;
+      justify-content: center;
+      margin-bottom: 1.2em;
+    }
+    .share-btn {
+      background: #fff;
+      color: var(--accent, #1769d2);
+      border: 1.5px solid var(--accent, #1769d2);
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 0.65rem 1.4rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5em;
+      text-decoration: none;
+    }
+    .print-btn {
+      display: block;
+      margin: 1rem auto 0 auto;
+      padding: 0.65rem 1.8rem;
+      background: #fff;
+      color: var(--accent, #1769d2);
+      border: 1.5px solid var(--accent, #1769d2);
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .share-note {
+      margin-top: 1.4em;
+      color: #6b7280;
+      font-size: 0.94rem;
+      text-align: center;
+    }
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      z-index: 9999;
+      left: 0;
+      top: 0;
+      width: 100vw;
+      height: 100vh;
+      background: rgba(0, 0, 0, 0.35);
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-backdrop.is-open {
+      display: flex;
+    }
+    .modal-card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 22px 20px;
+      min-width: 300px;
+      max-width: 90vw;
+      text-align: center;
+      border: 1px solid #e5e7eb;
+    }
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .modal-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: #1f2937;
+    }
+    .modal-close {
+      background: transparent;
+      border: none;
+      font-size: 1.4rem;
+      line-height: 1;
+      color: #4b5563;
+      cursor: pointer;
+      padding: 2px 6px;
+    }
+    .modal-links {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      text-align: left;
+    }
+    .modal-link-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 14px;
+      background: #f8f9fa;
+      border: 1px solid #dee2e6;
+      border-radius: 8px;
+      text-decoration: none;
+      color: #1f2937;
+    }
+  </style>
 </head>
 <body class="share-page">
   <header id="site-header"></header>
   <script src="../assets/js/header.js"></script>
   <main id="main-content">
-    <div class="dynamic-card">
-      <div style="font-size:1.13rem; color:#333; margin-bottom:1.2em; line-height:1.7;">
-        秋高考査村を友達やクラス、学校に広めよう！
-      </div>
-      <div style="margin:1.2em 0 0.5em 0; display:flex; gap:0.5em; align-items:center; justify-content:center; flex-wrap:wrap;">
-        <input type="text" id="siteUrl" class="share-url-input" value="https://akt-kosamura.github.io/kosamura/?OpenExternalBrowser=1" readonly style="width:25em; max-width:90vw; font-size:1.05em; padding:0.5em 0.7em; border:1px solid #d1d1d6; border-radius:8px; background:#f9f9fb; color:#333; text-align:center;">
-      </div>
-      <div style="display:flex; justify-content:center; margin-bottom:0.5em;">
-        <button class="copy-btn" id="copyBtn" onclick="copyButton('siteUrl')" style="background:var(--accent); color:#fff; border:none; border-radius:8px; padding:0.5em 1.2em; font-size:1em; cursor:pointer; margin-left:0.2em; display:flex; align-items:center; gap:0.5em;"><i class="fa-regular fa-copy"></i> コピー</button>
-      </div>
-      <div style="height:2.2em; width:100%; display:flex; align-items:center; justify-content:center; margin-bottom:1.2em;">
-        <div id="copyToast" style="display:none; opacity:0; background:#fff; color:#111; padding:0.35em 1em; border-radius:1em; font-size:0.93em; min-width:6em; text-align:center; pointer-events:none; font-weight:normal; letter-spacing:0.01em;">コピーしました！</div>
-      </div>
-      <div class="share-buttons" style="display:flex; flex-wrap:wrap; gap:1em; justify-content:center; margin-bottom:1.2em;">
-        <a
-          id="twitterBtn"
-          href="https://twitter.com/intent/tweet?text=無料で使える過去問共有サイト「秋高考査村」%0A考査問題に限らず、テスト問題をアップロード・閲覧できるサービスです。%0A%0Ahttps://akt-kosamura.github.io/kosamura/?OpenExternalBrowser=1%0A%0A%23考査村%20%23過去問"
-          class="share-btn"
-          style="background:#fff; color:var(--accent); border:1.5px solid var(--accent); border-radius:8px; font-size:1.05rem; font-weight:bold; cursor:pointer; padding:0.7rem 1.5rem; display:flex; align-items:center; gap:0.5em; text-decoration:none;"
-          target="_blank" rel="noopener noreferrer"
-        >
-          <i class="fa-brands fa-twitter"></i><span style="margin-left:0.5em;">ツイート</span>
-        </a>
-        <button class="share-btn" id="nativeShareBtn" style="background:#fff; color:var(--accent); border:1.5px solid var(--accent); border-radius:8px; font-size:1.05rem; font-weight:bold; cursor:pointer; padding:0.7rem 1.5rem; display:flex; align-items:center; gap:0.5em;"><i class="fa-solid fa-share-nodes"></i><span style="margin-left:0.5em;">共有</span></button>
-      </div>
-      <button class="print-btn" onclick="showPrintTemplateModal()" style="display:block; margin:1.2rem auto 0 auto; padding:0.7rem 2.2rem; background:#fff; color:var(--accent); border:1.5px solid var(--accent); border-radius:8px; font-size:1.05rem; font-weight:bold; cursor:pointer;"><i class="fa-solid fa-print"></i> 印刷用テンプレートを見る（印刷して共有）</button>
-      <div style="margin-top:1.5em; color:#888; font-size:0.98em;">
-        ※元データもあるので、自由に編集、配布していただいて構いません。
-      </div><br>
-    </div>
-  </main>
-
-  <div id="printTemplateModal" style="display:none; position:fixed; z-index:9999; left:0; top:0; width:100vw; height:100vh; background:rgba(0,0,0,0.25); align-items:center; justify-content:center;">
-    <div style="background:#fff; border-radius:12px; padding:24px 18px 18px 18px; min-width:300px; max-width:90vw; text-align:center;">
-      <div style="font-size:1.2em; margin-bottom:20px; font-weight:bold; color:#333;">印刷用テンプレート</div>
-      <div style="margin-bottom:20px; text-align:left;">
-        <p style="margin-bottom:15px; color:#666;">以下のリンクから印刷用テンプレートをダウンロードできます：</p>
-        <div style="display:flex; flex-direction:column; gap:12px;">
-          <a href="../assets/documents/ミニカード.pdf" download style="display:flex; align-items:center; gap:10px; padding:12px 16px; background:#f8f9fa; border:1px solid #dee2e6; border-radius:8px; text-decoration:none; color:#333;">
-            <i class="fa-regular fa-file-pdf" style="color:#dc3545; font-size:1.2em;"></i>
-            <span>1. ミニカード (.pdf)</span>
+    <div class="share-card-wrap">
+      <div class="dynamic-card">
+        <div class="share-lead">
+          秋高考査村を友達やクラス、学校に広めよう！
+        </div>
+        <div class="share-url-row">
+          <input type="text" id="siteUrl" class="share-url-input" value="https://akt-kosamura.github.io/kosamura/?OpenExternalBrowser=1" readonly>
+        </div>
+        <div style="display:flex; justify-content:center; margin-bottom:0.5em;">
+          <button type="button" class="copy-btn" id="copyBtn" onclick="copyButton('siteUrl')">
+            <i class="fa-regular fa-copy"></i> コピー
+          </button>
+        </div>
+        <div class="copy-toast-wrap">
+          <div id="copyToast">コピーしました！</div>
+        </div>
+        <div class="share-buttons">
+          <a
+            id="twitterBtn"
+            href="https://twitter.com/intent/tweet?text=%E7%84%A1%E6%96%99%E3%81%A7%E4%BD%BF%E3%81%88%E3%82%8B%E9%81%8E%E5%8E%BB%E5%95%8F%E5%85%B1%E6%9C%89%E3%82%B5%E3%82%A4%E3%83%88%E3%80%8C%E7%A7%8B%E9%AB%98%E8%80%83%E6%9F%BB%E6%9D%91%E3%80%8D%0A%E8%80%83%E6%9F%BB%E5%95%8F%E9%A1%8C%E3%81%AB%E9%99%90%E3%82%89%E3%81%9A%E3%80%81%E3%83%86%E3%82%B9%E3%83%88%E5%95%8F%E9%A1%8C%E3%82%92%E3%82%A2%E3%83%83%E3%83%97%E3%83%AD%E3%83%BC%E3%83%89%E3%83%BB%E9%96%B2%E8%A6%A7%E3%81%A7%E3%81%8D%E3%82%8B%E3%82%B5%E3%83%BC%E3%83%93%E3%82%B9%E3%81%A7%E3%81%99%E3%80%82%0A%0Ahttps%3A%2F%2Fakt-kosamura.github.io%2Fkosamura%2F%3FOpenExternalBrowser%3D1%0A%0A%23%E8%80%83%E6%9F%BB%E6%9D%91%20%23%E9%81%8E%E5%8E%BB%E5%95%8F"
+            class="share-btn"
+            target="_blank" rel="noopener noreferrer"
+          >
+            <i class="fa-brands fa-twitter"></i><span>ツイート</span>
           </a>
-          <a href="../assets/documents/短冊.pdf" download style="display:flex; align-items:center; gap:10px; padding:12px 16px; background:#f8f9fa; border:1px solid #dee2e6; border-radius:8px; text-decoration:none; color:#333;">
-            <i class="fa-regular fa-file-pdf" style="color:#dc3545; font-size:1.2em;"></i>
-            <span>2. 短冊 (.pdf)</span>
-          </a>
+          <button type="button" class="share-btn" id="nativeShareBtn">
+            <i class="fa-solid fa-share-nodes"></i><span>共有</span>
+          </button>
+        </div>
+        <button type="button" class="print-btn" onclick="showPrintTemplateModal()">
+          <i class="fa-solid fa-print"></i> 印刷用テンプレートを見る（印刷して共有）
+        </button>
+        <div class="share-note">
+          ※元データもあるので、自由に編集、配布していただいて構いません。
         </div>
       </div>
     </div>
+  </main>
+
+  <div id="printTemplateModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="printModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div id="printModalTitle" class="modal-title">印刷用テンプレート</div>
+        <button type="button" class="modal-close" onclick="closePrintTemplateModal()" aria-label="閉じる">&times;</button>
+      </div>
+      <div class="modal-links">
+        <p style="margin:0 0 6px; color:#555; font-size:0.95rem;">以下のリンクから印刷用テンプレートをダウンロードできます：</p>
+        <a href="../assets/documents/ミニカード.pdf" download class="modal-link-item">
+          <i class="fa-regular fa-file-pdf" style="color:#dc3545; font-size:1.2em;"></i>
+          <span>1. ミニカード (.pdf)</span>
+        </a>
+        <a href="../assets/documents/短冊.pdf" download class="modal-link-item">
+          <i class="fa-regular fa-file-pdf" style="color:#dc3545; font-size:1.2em;"></i>
+          <span>2. 短冊 (.pdf)</span>
+        </a>
+      </div>
+    </div>
   </div>
+
+  <script>
+    function showCopyToast(message) {
+      const toast = document.getElementById('copyToast');
+      if (!toast) return;
+      toast.textContent = message || 'コピーしました！';
+      toast.style.display = 'inline-block';
+      toast.style.opacity = '1';
+      clearTimeout(window._copyToastTimer);
+      window._copyToastTimer = setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => {
+          toast.style.display = 'none';
+        }, 200);
+      }, 1800);
+    }
+
+    function fallbackCopy(text) {
+      const temp = document.createElement('textarea');
+      temp.value = text;
+      temp.setAttribute('readonly', '');
+      temp.style.position = 'fixed';
+      temp.style.left = '-9999px';
+      document.body.appendChild(temp);
+      temp.select();
+      try {
+        document.execCommand('copy');
+        showCopyToast('コピーしました！');
+      } catch (e) {
+        alert('URLをコピーできませんでした: ' + text);
+      }
+      document.body.removeChild(temp);
+    }
+
+    function copyButton(inputId) {
+      const input = document.getElementById(inputId);
+      if (!input) return;
+      const text = input.value || '';
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text)
+          .then(() => showCopyToast('コピーしました！'))
+          .catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function showPrintTemplateModal() {
+      const modal = document.getElementById('printTemplateModal');
+      if (modal) modal.classList.add('is-open');
+    }
+
+    function closePrintTemplateModal() {
+      const modal = document.getElementById('printTemplateModal');
+      if (modal) modal.classList.remove('is-open');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const shareBtn = document.getElementById('nativeShareBtn');
+      const siteUrlInput = document.getElementById('siteUrl');
+      if (shareBtn) {
+        shareBtn.addEventListener('click', async () => {
+          const shareUrl = siteUrlInput ? siteUrlInput.value : location.href;
+          const shareData = {
+            title: '秋高考査村',
+            text: '無料で使える過去問共有サイト「秋高考査村」',
+            url: shareUrl
+          };
+          if (navigator.share) {
+            try {
+              await navigator.share(shareData);
+            } catch (err) {
+              if (err && err.name !== 'AbortError') {
+                copyButton('siteUrl');
+              }
+            }
+          } else {
+            copyButton('siteUrl');
+          }
+        });
+      }
+
+      const modal = document.getElementById('printTemplateModal');
+      if (modal) {
+        modal.addEventListener('click', (e) => {
+          if (e.target === modal) closePrintTemplateModal();
+        });
+      }
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closePrintTemplateModal();
+      });
+    });
+  </script>
 </body>
 </html>
