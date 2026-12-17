@@ -588,14 +588,19 @@ function showAdPopup(fileId) {
           .catch(error => alert(error.message));
       } else {
         // 通常モード：チケットがあれば消費して広告無しで開く、無ければ広告ポップアップ
-        const tickets = parseInt(localStorage.getItem('viewTickets') || '0');
-        if (tickets > 0) {
-          // consume one ticket and open
-          localStorage.setItem('viewTickets', String(Math.max(0, tickets - 1)));
-          // update header display if present
-          try { if (typeof updateFreeModeStatus === 'function') updateFreeModeStatus(); } catch(e){}
-          kosamuraAPI.openFileInNewTab(Number(fileId))
-            .catch(error => alert(error.message));
+        const reward = typeof getRewardState === 'function'
+          ? getRewardState()
+          : { ticket: 0 };
+        if (reward.ticket > 0) {
+          kosamuraAPI.openFileInNewTab(Number(fileId), { consumeTicket: true })
+            .catch(error => {
+              if (String(error && error.message || '').includes('チケットが不足しています')) {
+                kosamuraAPI.getRewardStatus().catch(() => {});
+                showAdPopup(fileId);
+              } else {
+                alert(error.message);
+              }
+            });
         } else {
           // show ad popup if no tickets
           showAdPopup(fileId);

@@ -570,11 +570,19 @@
           kosamuraAPI.openFileInNewTab(Number(fileId)).catch(error => alert(error.message));
           return;
         }
-        const tickets = parseInt(localStorage.getItem('viewTickets') || '0');
-        if (tickets > 0) {
-          localStorage.setItem('viewTickets', String(Math.max(0, tickets - 1)));
-          try { if (typeof updateFreeModeStatus === 'function') updateFreeModeStatus(); } catch(e){}
-          kosamuraAPI.openFileInNewTab(Number(fileId)).catch(error => alert(error.message));
+        const reward = typeof getRewardState === 'function'
+          ? getRewardState()
+          : { ticket: 0 };
+        if (reward.ticket > 0) {
+          kosamuraAPI.openFileInNewTab(Number(fileId), { consumeTicket: true })
+            .catch(error => {
+              if (String(error && error.message || '').includes('チケットが不足しています')) {
+                kosamuraAPI.getRewardStatus().catch(() => {});
+                showAdPopup(fileId);
+              } else {
+                alert(error.message);
+              }
+            });
           return;
         }
         // otherwise show ad/video popup

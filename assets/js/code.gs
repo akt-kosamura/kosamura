@@ -32,8 +32,13 @@ const CORE_USER_HEADERS = [
   'Grade', 'Class', 'Created At', 'Session Token Hash', 'Session Expires At'
 ];
 const USER_HEADERS = CORE_USER_HEADERS.concat([
-  'Penalty Type', 'Penalty Until', 'Warning Message', 'Show Nickname'
+  'Penalty Type', 'Penalty Until', 'Warning Message', 'Show Nickname',
+  'Timer', 'Ticket'
 ]);
+const REWARD_TOKEN_TTL = 1800; // 30分（カードゲーム中に期限切れにならないように）
+const REWARD_TOKEN_PREFIX = 'reward_token_';
+const MAX_REWARD_HOURS = 24576;   // 24時間 × 2^10（ダブルアップ10回完走の上限）
+const MAX_REWARD_TICKETS = 20480; // 20枚 × 2^10（ダブルアップ10回完走の上限）
 const VOTE_HEADERS = ['Post ID', 'User Hash', 'Vote'];
 const LOGIN_LOG_HEADERS = ['日時', 'メールアドレス', 'IPアドレス', 'ログイン成否', 'User-Agent'];
 const POST_PASSWORD_INVALID_MESSAGE = '編集・削除用パスワードが正しくありません';
@@ -886,7 +891,9 @@ function publicUserProfile(row) {
     name: String(row[4] || ''),
     grade: String(row[5] || ''),
     className: String(row[6] || ''),
-    showNickname: row[13] === true || String(row[13] || '').toLowerCase() === 'true'
+    showNickname: row[13] === true || String(row[13] || '').toLowerCase() === 'true',
+    timer: Math.max(0, Math.floor(Number(row[14]) || 0)),
+    ticket: Math.max(0, Math.floor(Number(row[15]) || 0))
   };
 }
 
@@ -1101,7 +1108,8 @@ function completeRegistration(params) {
       email, safeSheetText(password), '', safeSheetText(nickname), safeSheetText(name),
       safeSheetText(grade), safeSheetText(className),
       new Date(), sha256Hex(sessionToken), expiresAt,
-      'none', '', '', showNickname
+      'none', '', '', showNickname,
+      0, 0
     ];
     sheet.appendRow(row);
     cache.remove('registration_token_' + tokenHash);
@@ -1219,6 +1227,88 @@ function logoutUser(session) {
   );
   if (rowIndex >= 0) sheet.getRange(rowIndex + 2, 9, 1, 2).clearContent();
   return { success: true };
+}
+
+function issueRewardToken(session) {
+  const token = newOpaqueToken();
+  const cacheKey = REWARD_TOKEN_PREFIX + session.tokenHash + '_' + sha256Hex(token);
+  CacheService.getScriptCache().put(cacheKey, '1', REWARD_TOKEN_TTL);
+  return token;
+}
+
+function getRewardStatus(session) {
+  return {
+    timer: session.profile.timer,
+    ticket: session.profile.ticket
+  };
+}
+
+function addUserReward(session, rewardToken, hoursValue, ticketsValue) {
+  const token = String(rewardToken || '');
+  if (!token || token.length > 256) {
+    throw new Error('報酬トークンが無効です');
+  }
+  const hours = Number(hoursValue);
+  const tickets = Number(ticketsValue);
+  if (!Number.isFinite(hours) || hours < 0 || hours > MAX_REWARD_HOURS ||
+      !Number.isInteger(tickets) || tickets < 0 || tickets > MAX_REWARD_TICKETS) {
+    throw new Error('報酬の値が不正です');
+  }
+
+  return withScriptLock(() => {
+    const cache = CacheService.getScriptCache();
+    const cacheKey = REWARD_TOKEN_PREFIX + session.tokenHash + '_' + sha256Hex(token);
+    if (cache.get(cacheKey) !== '1') {
+      throw new Error('報酬トークンが無効、またはすでに使用済みです');
+    }
+
+    const sheet = getUserSheet();
+    const rows = getUserRows(sheet);
+    const rowIndex = rows.findIndex(row =>
+      String(row[0] || '').trim().toLowerCase() === session.email &&
+      constantTimeEquals(String(row[8] || ''), session.tokenHash));
+    if (rowIndex < 0) throw new Error('ログインの有効期限が切れました');
+
+    const rowNumber = rowIndex + 2;
+    const currentTimer = Math.max(0, Math.floor(Number(rows[rowIndex][14]) || 0));
+    const currentTicket = Math.max(0, Math.floor(Number(rows[rowIndex][15]) || 0));
+
+    const now = Date.now();
+    const newTimer = hours > 0
+      ? Math.max(now, currentTimer) + Math.floor(hours * 60 * 60 * 1000)
+      : currentTimer;
+    const newTicket = currentTicket + tickets;
+
+    sheet.getRange(rowNumber, 15, 1, 2).setValues([[newTimer, newTicket]]);
+    cache.remove(cacheKey);
+    return { timer: newTimer, ticket: newTicket };
+  });
+}
+
+function consumeTicket(session) {
+  return withScriptLock(() => {
+    const sheet = getUserSheet();
+    const rows = getUserRows(sheet);
+    const rowIndex = rows.findIndex(row =>
+      String(row[0] || '').trim().toLowerCase() === session.email &&
+      constantTimeEquals(String(row[8] || ''), session.tokenHash));
+    if (rowIndex < 0) throw new Error('ログインの有効期限が切れました');
+
+    const rowNumber = rowIndex + 2;
+    const currentTimer = Math.max(0, Math.floor(Number(rows[rowIndex][14]) || 0));
+    const currentTicket = Math.max(0, Math.floor(Number(rows[rowIndex][15]) || 0));
+
+    if (currentTimer > Date.now()) {
+      return { consumed: false, freeMode: true, timer: currentTimer, ticket: currentTicket };
+    }
+    if (currentTicket < 1) {
+      throw new Error('チケットが不足しています');
+    }
+
+    const newTicket = currentTicket - 1;
+    sheet.getRange(rowNumber, 16).setValue(newTicket);
+    return { consumed: true, freeMode: false, timer: currentTimer, ticket: newTicket };
+  });
 }
 
 function updateMyProfile(session, profileData) {
@@ -1420,6 +1510,23 @@ function doPost(e) {
       case 'logout':
         return jsonResponse(logoutUser(requireUserSession(params.sessionToken)));
 
+      case 'getRewardStatus': {
+        const session = requireUserSession(params.sessionToken);
+        return jsonResponse({ result: getRewardStatus(session) });
+      }
+
+      case 'addUserReward': {
+        const session = requireUserSession(params.sessionToken);
+        return jsonResponse({
+          result: addUserReward(session, params.rewardToken, params.hours, params.tickets)
+        });
+      }
+
+      case 'consumeTicket': {
+        const session = requireUserSession(params.sessionToken);
+        return jsonResponse({ result: consumeTicket(session) });
+      }
+
       case 'updateMyProfile': {
         const session = requireUserSession(params.sessionToken);
         const profileData = JSON.parse(params.profileData || '{}');
@@ -1475,7 +1582,7 @@ function doPost(e) {
         ));
       }
 
-      case 'uploadFileAndRecord':
+      case 'uploadFileAndRecord': {
         const uploader = requireUserSession(params.sessionToken);
         if (!params.base64) throw new Error('アップロードデータがありません');
         const uploadedPostId = uploadFileAndRecord(
@@ -1486,7 +1593,9 @@ function doPost(e) {
           uploader.email,
           params.editDeletePassword
         );
-        return jsonResponse({ id: uploadedPostId });
+        const rewardToken = issueRewardToken(uploader);
+        return jsonResponse({ id: uploadedPostId, rewardToken: rewardToken });
+      }
 
       case 'like': {
         const session = requireUserSession(params.sessionToken);

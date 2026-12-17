@@ -36,9 +36,22 @@
     return appPageUrl('pages/account.html');
   }
 
-  async function showAuthenticatedPage(profile) {
+  async function showAuthenticatedPage(profile, usedCache) {
     localStorage.setItem('kosamura_user_profile', JSON.stringify(profile));
+    localStorage.removeItem('freeModeEnd');
+    localStorage.removeItem('viewTickets');
     window.kosamuraCurrentUser = profile;
+    if (typeof window.setRewardState === 'function') {
+      window.setRewardState({
+        timer: profile.timer,
+        ticket: profile.ticket
+      });
+    }
+    if (usedCache && window.kosamuraAPI && typeof window.kosamuraAPI.getRewardStatus === 'function') {
+      window.kosamuraAPI.getRewardStatus().catch(err => {
+        console.warn('報酬ステータスの同期に失敗しました:', err);
+      });
+    }
     if (window.location.pathname.endsWith('/admin/password-generator.html') &&
         !(await window.kosamuraAPI.verifyAdminSession())) {
       window.location.replace(new URL('../admin/admin.html', accountPageUrl()).href);
@@ -61,6 +74,7 @@
     const sessionToken = window.kosamuraAPI.sessionToken;
     const expiresAt = Number(localStorage.getItem('kosamura_session_expires_at'));
     let profile = null;
+    let usedCache = false;
     if (sessionToken && Number.isFinite(expiresAt) && expiresAt > Date.now()) {
       try {
         const cachedProfile = JSON.parse(
@@ -68,6 +82,7 @@
         );
         if (cachedProfile && typeof cachedProfile.email === 'string') {
           profile = cachedProfile;
+          usedCache = true;
         }
       } catch (error) {
         profile = null;
@@ -82,7 +97,7 @@
         localStorage.setItem('kosamura_session_expires_at', String(verifiedExpiry));
       }
     }
-    await showAuthenticatedPage(profile);
+    await showAuthenticatedPage(profile, usedCache);
   }
 
   requireLogin().catch(error => {

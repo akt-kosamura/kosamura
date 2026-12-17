@@ -54,18 +54,43 @@
       </nav>
     </div>`;
 
+  window.kosamuraRewardState = { timer: 0, ticket: 0 };
+
+  window.setRewardState = function (state) {
+    const timer = Math.max(0, Math.floor(Number(state && state.timer) || 0));
+    const ticket = Math.max(0, Math.floor(Number(state && state.ticket) || 0));
+    window.kosamuraRewardState = { timer, ticket };
+
+    if (window.kosamuraCurrentUser && typeof window.kosamuraCurrentUser === 'object') {
+      window.kosamuraCurrentUser.timer = timer;
+      window.kosamuraCurrentUser.ticket = ticket;
+    }
+    try {
+      const cached = JSON.parse(localStorage.getItem('kosamura_user_profile') || 'null');
+      if (cached && typeof cached === 'object') {
+        cached.timer = timer;
+        cached.ticket = ticket;
+        localStorage.setItem('kosamura_user_profile', JSON.stringify(cached));
+      }
+    } catch (e) { /* ignore */ }
+
+    window.updateFreeModeStatus();
+  };
+
+  window.getRewardState = function () {
+    return Object.assign({}, window.kosamuraRewardState);
+  };
+
   window.isInFreeMode = function () {
-    const freeModeEnd = localStorage.getItem('freeModeEnd');
-    if (!freeModeEnd) return false;
-    return Date.now() < parseInt(freeModeEnd, 10);
+    return Date.now() < (Number(window.kosamuraRewardState.timer) || 0);
   };
 
   window.updateFreeModeStatus = function () {
     const status = document.getElementById('freeModeStatus');
     if (!status) return;
 
-    const tickets = parseInt(localStorage.getItem('viewTickets') || '0', 10);
-    const freeModeEnd = parseInt(localStorage.getItem('freeModeEnd') || '0', 10);
+    const tickets = Math.max(0, Math.floor(Number(window.kosamuraRewardState.ticket) || 0));
+    const freeModeEnd = Math.max(0, Math.floor(Number(window.kosamuraRewardState.timer) || 0));
     const remaining = Math.max(0, freeModeEnd - Date.now());
     if (remaining <= 0 && tickets <= 0) {
       status.textContent = '問題アップロードで待ち時間ゼロ';
@@ -80,6 +105,16 @@
     status.innerHTML = `フリー <i class="fa-solid fa-clock" style="margin:0 6px; color:#28a745"></i><span style="margin-left:1px;">${timeText}</span> <span style="margin-left:8px;"><i class="fa-solid fa-ticket" style="margin-left:8px; color:#28a745"></i> ${tickets}</span>`;
     status.className = 'free-mode-status free';
   };
+
+  try {
+    const cachedProfile = JSON.parse(localStorage.getItem('kosamura_user_profile') || 'null');
+    if (cachedProfile && typeof cachedProfile === 'object') {
+      window.kosamuraRewardState = {
+        timer: Math.max(0, Math.floor(Number(cachedProfile.timer) || 0)),
+        ticket: Math.max(0, Math.floor(Number(cachedProfile.ticket) || 0))
+      };
+    }
+  } catch (e) { /* ignore */ }
 
   window.updateFreeModeStatus();
   window.setInterval(window.updateFreeModeStatus, 1000);

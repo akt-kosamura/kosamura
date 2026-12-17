@@ -51,6 +51,8 @@ class KosamuraAPI {
   async completeRegistration(details) {
     const result = await this._post('completeRegistration', details, { auth: false });
     this._clearVoteState();
+    localStorage.removeItem('freeModeEnd');
+    localStorage.removeItem('viewTickets');
     return result;
   }
 
@@ -76,6 +78,8 @@ class KosamuraAPI {
       userAgent: clientInfo.userAgent || ''
     }, { auth: false });
     this._clearVoteState();
+    localStorage.removeItem('freeModeEnd');
+    localStorage.removeItem('viewTickets');
     return result;
   }
 
@@ -126,10 +130,46 @@ class KosamuraAPI {
     return response.result;
   }
 
+  async getRewardStatus() {
+    const response = await this._post('getRewardStatus');
+    if (!response.result) throw new Error('報酬ステータスを取得できませんでした');
+    if (typeof window !== 'undefined' && typeof window.setRewardState === 'function') {
+      window.setRewardState(response.result);
+    }
+    return response.result;
+  }
+
+  async addUserReward(rewardToken, hours, tickets) {
+    const response = await this._post('addUserReward', {
+      rewardToken,
+      hours: Number(hours) || 0,
+      tickets: Number(tickets) || 0
+    });
+    if (!response.result) throw new Error('報酬を反映できませんでした');
+    if (typeof window !== 'undefined' && typeof window.setRewardState === 'function') {
+      window.setRewardState(response.result);
+    }
+    return response.result;
+  }
+
+  async consumeTicket() {
+    const response = await this._post('consumeTicket');
+    if (!response.result) throw new Error('チケットを消費できませんでした');
+    if (typeof window !== 'undefined' && typeof window.setRewardState === 'function') {
+      window.setRewardState(response.result);
+    }
+    return response.result;
+  }
+
   async updateMyProfile(profileData) {
     const response = await this._post('updateMyProfile', { profileData });
     if (!response.profile) throw new Error('プロフィールを更新できませんでした');
     localStorage.setItem('kosamura_user_profile', JSON.stringify(response.profile));
+    if (typeof window !== 'undefined' &&
+        typeof window.setRewardState === 'function' &&
+        ('timer' in response.profile || 'ticket' in response.profile)) {
+      window.setRewardState(response.profile);
+    }
     return response.profile;
   }
 
@@ -152,6 +192,11 @@ class KosamuraAPI {
     localStorage.removeItem('kosamura_user_profile');
     localStorage.removeItem('kosamura_admin_token');
     localStorage.removeItem('admin_auth');
+    localStorage.removeItem('freeModeEnd');
+    localStorage.removeItem('viewTickets');
+    if (typeof window !== 'undefined' && typeof window.setRewardState === 'function') {
+      window.setRewardState({ timer: 0, ticket: 0 });
+    }
   }
 
   async adminListUsers() {
@@ -198,7 +243,10 @@ class KosamuraAPI {
     if (!Number.isSafeInteger(postId) || postId < 1) {
       throw new Error('アップロードした投稿IDを取得できませんでした');
     }
-    return postId;
+    return {
+      id: postId,
+      rewardToken: String(result.rewardToken || '')
+    };
   }
 
   async _countAction(action, id) {
@@ -308,7 +356,7 @@ class KosamuraAPI {
     return result;
   }
 
-  async openFileInNewTab(fileId) {
+  async openFileInNewTab(fileId, options = {}) {
     const popup = window.open('about:blank', '_blank');
     if (!popup) throw new Error('ポップアップがブロックされました');
     try {
@@ -364,6 +412,9 @@ class KosamuraAPI {
     }
     popup.opener = null;
     try {
+      if (options.consumeTicket) {
+        await this.consumeTicket();
+      }
       const token = await this.getTemporaryAccessToken(fileId);
       const result = await this.accessFileWithToken(fileId, token);
       const binary = atob(result.data);

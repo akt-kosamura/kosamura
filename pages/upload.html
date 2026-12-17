@@ -264,13 +264,6 @@
   <script src="../assets/js/api.js"></script>
   <script>
     // --- チケット管理と報酬カードゲームロジック ---
-    function getTicketCount() {
-      return parseInt(localStorage.getItem('viewTickets') || '0');
-    }
-    function setTicketCount(n) {
-      localStorage.setItem('viewTickets', String(Math.max(0, Math.floor(n))));
-    }
-
     // ランク別提供割合テーブル（将来のランク優遇拡張に対応）
     const REWARD_TABLES = {
       normal: {
@@ -362,7 +355,7 @@
       }
     }
 
-    function showCardGameModal() {
+    function showCardGameModal(rewardToken) {
       const modal = document.getElementById('cardGameModal');
       restoreCardSlots();
       const cards = Array.from(modal.querySelectorAll('.card-slot'));
@@ -623,15 +616,29 @@
         }, 360);
       }
 
-      function applyRewards() {
-        if (rewardsApplied) return;
-        const now = Date.now();
-        const freeModeEnd = parseInt(localStorage.getItem('freeModeEnd') || '0');
-        const newEnd = Math.max(now, freeModeEnd) + (accumulated.hours || 0) * 60 * 60 * 1000;
-        localStorage.setItem('freeModeEnd', newEnd.toString());
-        setTicketCount(getTicketCount() + (accumulated.tickets || 0));
-        updateFreeModeStatus();
-        rewardsApplied = true;
+      let applyRewardsPromise = null;
+
+      async function applyRewards() {
+        if (rewardsApplied) return true;
+        if (applyRewardsPromise) return applyRewardsPromise;
+        applyRewardsPromise = (async () => {
+          try {
+            await kosamuraAPI.addUserReward(
+              rewardToken,
+              accumulated.hours || 0,
+              accumulated.tickets || 0
+            );
+            rewardsApplied = true;
+            return true;
+          } catch (error) {
+            console.error('addUserReward error', error);
+            alert('報酬の保存に失敗しました: ' + (error.message || '通信エラー'));
+            return false;
+          } finally {
+            applyRewardsPromise = null;
+          }
+        })();
+        return applyRewardsPromise;
       }
 
       // カードクリックイベント（即座に選択可能）
@@ -645,15 +652,26 @@
         startDoubleUp();
       };
 
-      skipDoubleBtn.onclick = () => {
-        if (!rewardsApplied) applyRewards();
-        modal.style.display = 'none';
+      skipDoubleBtn.onclick = async () => {
+        skipDoubleBtn.disabled = true;
+        if (startDoubleBtn) startDoubleBtn.disabled = true;
+        const ok = await applyRewards();
+        if (ok) {
+          modal.style.display = 'none';
+        } else {
+          skipDoubleBtn.disabled = false;
+          if (startDoubleBtn) startDoubleBtn.disabled = false;
+        }
       };
 
       if (endEarlyBtn) {
-        endEarlyBtn.onclick = () => {
-          if (!rewardsApplied) applyRewards();
-          modal.style.display = 'none';
+        endEarlyBtn.onclick = async () => {
+          endEarlyBtn.disabled = true;
+          const ok = await applyRewards();
+          endEarlyBtn.disabled = false;
+          if (ok) {
+            modal.style.display = 'none';
+          }
         };
       }
 
@@ -1209,10 +1227,12 @@
           btn.textContent = '頑張ってアップロードしています...';
           
           try {
-            const postId = await kosamuraAPI.uploadFileAndRecord(
+            const uploadResult = await kosamuraAPI.uploadFileAndRecord(
               grade, year, type, subject, stream, contentType, fileFormat, comment,
               filename, b64, deviceInfo, editDeletePassword
             );
+            const postId = uploadResult.id;
+            const rewardToken = uploadResult.rewardToken;
             
             window.isUploading = false;
             btn.classList.remove('loading');
@@ -1241,7 +1261,7 @@
             fileViewLink.style.display = 'inline-block';
             
             // 自動1時間付与・選択ダイアログを廃止し、直接3枚カード報酬ゲームを開始
-            try { showCardGameModal(); } catch(e){ console.error('card game show error', e); }
+            try { showCardGameModal(rewardToken); } catch(e){ console.error('card game show error', e); }
           } catch (error) {
             throw new Error('アップロード失敗: ' + error.message);
           }
@@ -1486,7 +1506,6 @@
       if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', prefillFromQuery); else prefillFromQuery();
     })();
   </script>
-  <script src="../assets/js/api.js"></script>
   <script src="../assets/js/auth.js"></script>
 </body>
 </html>
