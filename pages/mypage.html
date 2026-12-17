@@ -29,26 +29,37 @@
       box-sizing: border-box;
     }
 
-    body {
+    body.mypage-page {
       margin: 0;
-      padding: 170px 20px 48px;
+      padding: 0 20px 48px;
       background: var(--mp-bg);
       color: var(--mp-text);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
       line-height: 1.6;
     }
 
-    main {
+    #main-content.mypage-container {
       width: min(100%, 860px);
-      margin: 0 auto;
+      margin: 136px auto 0;
+      padding: 16px 0 24px;
     }
 
-    .mypage-sections {
+    #main-content.mypage-container .page-title {
+      margin: 0 0 18px;
+      font-size: 1.6rem;
+      font-weight: 700;
+      color: var(--mp-text);
+      background: none;
+      -webkit-text-fill-color: currentColor;
+      text-align: left;
+    }
+
+    #main-content.mypage-container .mypage-sections {
       display: grid;
       gap: 20px;
     }
 
-    section {
+    #main-content.mypage-container section {
       margin: 0;
       padding: 24px;
       border: 1px solid var(--mp-line);
@@ -56,7 +67,7 @@
       background: var(--mp-surface);
     }
 
-    section h2 {
+    #main-content.mypage-container section h2 {
       margin: 0 0 16px;
       padding-bottom: 10px;
       border-bottom: 1px solid var(--mp-line-subtle);
@@ -66,7 +77,7 @@
       text-align: left;
     }
 
-    #status {
+    #main-content.mypage-container #status {
       min-height: 0;
       margin: 0 0 16px;
       padding: 10px 14px;
@@ -78,53 +89,72 @@
       white-space: pre-line;
     }
 
-    #status:empty {
+    #main-content.mypage-container #status:empty {
       display: none;
     }
 
-    #status.error,
-    .error {
+    #main-content.mypage-container #status.error,
+    #main-content.mypage-container .error {
       color: var(--mp-danger);
     }
 
-    #status.error {
+    #main-content.mypage-container #status.error {
       border-color: var(--mp-danger-line);
       background: #fffafa;
     }
 
-    #status.success {
+    #main-content.mypage-container #status.success {
       border-color: #b7ebc6;
       background: #f0fdf4;
       color: #166534;
     }
 
-    .section-status {
+    #main-content.mypage-container .section-status {
       margin: 0 0 12px;
       padding: 8px 12px;
       border-radius: 7px;
       font-size: 0.9rem;
     }
-    .section-status:empty { display: none; }
-    .section-status.error {
+    #main-content.mypage-container .section-status:empty { display: none; }
+    #main-content.mypage-container .section-status.error {
       border: 1px solid var(--mp-danger-line);
       background: #fffafa;
       color: var(--mp-danger);
     }
+    #main-content.mypage-container .section-status.success {
+      border: 1px solid #b7ebc6;
+      background: #f0fdf4;
+      color: #166534;
+    }
 
-    .account-summary {
+    #main-content.mypage-container .account-summary {
       display: grid;
-      gap: 4px;
+      gap: 6px;
       margin: 0 0 16px;
       padding: 12px 14px;
       border-radius: 8px;
-      background: #f8fafc;
-      border: 1px solid var(--mp-line-subtle);
+      background: #f1f5f9;
+      border: 1px solid var(--mp-line);
       font-size: 0.92rem;
       color: var(--mp-muted);
     }
-    .account-summary strong { color: var(--mp-text); }
+    #main-content.mypage-container .account-summary-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    #main-content.mypage-container .account-summary strong { color: var(--mp-text); }
+    #main-content.mypage-container .readonly-badge {
+      font-size: 0.74rem;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: #475569;
+      font-weight: 600;
+    }
 
-    select {
+    #main-content.mypage-container select {
       width: 100%;
       max-width: 440px;
       min-height: 42px;
@@ -136,24 +166,24 @@
       font: inherit;
     }
 
-    form {
+    #main-content.mypage-container form {
       display: grid;
       gap: 14px;
     }
 
-    .field-group {
+    #main-content.mypage-container .field-group {
       display: grid;
       gap: 6px;
     }
 
-    label {
+    #main-content.mypage-container label {
       font-size: 0.94rem;
       font-weight: 600;
       color: var(--mp-text);
     }
 
-    input[type="text"],
-    input[type="password"] {
+    #main-content.mypage-container input[type="text"],
+    #main-content.mypage-container input[type="password"] {
       width: 100%;
       max-width: 440px;
       min-height: 42px;
@@ -166,13 +196,14 @@
       font-weight: 400;
     }
 
-    input[type="text"]:focus,
-    input[type="password"]:focus {
+    #main-content.mypage-container input[type="text"]:focus,
+    #main-content.mypage-container input[type="password"]:focus,
+    #main-content.mypage-container select:focus {
       outline: 2px solid rgba(23, 105, 210, 0.22);
       border-color: var(--mp-accent);
     }
 
-    .checkbox-label {
+    #main-content.mypage-container .checkbox-label {
       display: inline-flex;
       align-items: center;
       gap: 8px;
@@ -181,7 +212,7 @@
       cursor: pointer;
     }
 
-    input[type="checkbox"] {
+    #main-content.mypage-container input[type="checkbox"] {
       width: 16px;
       height: 16px;
       margin: 0;
@@ -189,7 +220,7 @@
       cursor: pointer;
     }
 
-    .form-actions {
+    #main-content.mypage-container .form-actions {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -197,7 +228,7 @@
       margin-top: 4px;
     }
 
-    button {
+    #main-content.mypage-container button {
       min-height: 40px;
       padding: 8px 16px;
       border: 1px solid transparent;
@@ -210,41 +241,41 @@
       cursor: pointer;
     }
 
-    button:hover:not(:disabled) {
+    #main-content.mypage-container button:hover:not(:disabled) {
       background: var(--mp-accent-hover);
     }
 
-    button:disabled {
+    #main-content.mypage-container button:disabled {
       opacity: 0.6;
       cursor: wait;
     }
 
-    .post-list {
+    #main-content.mypage-container .post-list {
       display: grid;
       gap: 12px;
       color: var(--mp-muted);
     }
 
-    .post-card {
+    #main-content.mypage-container .post-card {
       padding: 16px 18px;
       border: 1px solid var(--mp-line);
       border-radius: 8px;
       background: #ffffff;
     }
 
-    .post-card h3 {
+    #main-content.mypage-container .post-card h3 {
       margin: 0 0 6px;
       font-size: 1rem;
       font-weight: 700;
       color: var(--mp-text);
     }
 
-    .post-meta {
+    #main-content.mypage-container .post-meta {
       color: var(--mp-muted);
       font-size: 0.88rem;
     }
 
-    .post-comment {
+    #main-content.mypage-container .post-comment {
       margin: 10px 0 0;
       color: var(--mp-text);
       font-size: 0.94rem;
@@ -252,7 +283,7 @@
       word-break: break-word;
     }
 
-    .post-actions {
+    #main-content.mypage-container .post-actions {
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
@@ -261,14 +292,15 @@
       border-top: 1px solid var(--mp-line-subtle);
     }
 
-    .post-actions a,
-    .post-actions button {
+    #main-content.mypage-container .post-actions a,
+    #main-content.mypage-container .post-actions button {
       min-height: 34px;
       padding: 6px 12px;
       font-size: 0.88rem;
     }
 
-    .post-actions a {
+    #main-content.mypage-container .post-actions a,
+    #main-content.mypage-container .post-actions button.view-post-file {
       display: inline-flex;
       align-items: center;
       gap: 6px;
@@ -280,21 +312,22 @@
       text-decoration: none;
     }
 
-    .post-actions a:hover {
+    #main-content.mypage-container .post-actions a:hover,
+    #main-content.mypage-container .post-actions button.view-post-file:hover:not(:disabled) {
       background: #e2edf9;
     }
 
-    .post-actions button.delete-post {
+    #main-content.mypage-container .post-actions button.delete-post {
       border: 1px solid var(--mp-danger-line);
       background: #ffffff;
       color: var(--mp-danger);
     }
 
-    .post-actions button.delete-post:hover:not(:disabled) {
+    #main-content.mypage-container .post-actions button.delete-post:hover:not(:disabled) {
       background: #fff5f5;
     }
 
-    .account-row {
+    #main-content.mypage-container .account-row {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -302,59 +335,65 @@
       gap: 12px;
     }
 
-    .account-row p {
+    #main-content.mypage-container .account-row p {
       margin: 0;
       color: var(--mp-muted);
       font-size: 0.92rem;
     }
 
-    .danger-zone {
+    #main-content.mypage-container .danger-zone {
       border-color: var(--mp-danger-line);
     }
 
-    .danger-zone p {
+    #main-content.mypage-container .danger-zone p {
       margin: 0 0 12px;
       color: var(--mp-muted);
       font-size: 0.92rem;
     }
 
-    .danger-zone button {
+    #main-content.mypage-container .danger-zone button {
       background: var(--mp-danger);
     }
 
-    .danger-zone button:hover:not(:disabled) {
+    #main-content.mypage-container .danger-zone button:hover:not(:disabled) {
       background: var(--mp-danger-hover);
     }
 
     @media (max-width: 600px) {
-      body {
-        padding: 165px 12px 32px;
+      body.mypage-page {
+        padding: 0 12px 32px;
       }
 
-      section {
+      #main-content.mypage-container {
+        margin-top: 158px;
+      }
+
+      #main-content.mypage-container section {
         padding: 18px 16px;
       }
 
-      input[type="text"],
-      input[type="password"] {
+      #main-content.mypage-container input[type="text"],
+      #main-content.mypage-container input[type="password"],
+      #main-content.mypage-container select {
         max-width: none;
       }
 
-      .account-row {
+      #main-content.mypage-container .account-row {
         align-items: stretch;
       }
 
-      .account-row button {
+      #main-content.mypage-container .account-row button {
         width: 100%;
       }
     }
   </style>
 </head>
-<body>
+<body class="mypage-page">
   <header id="site-header"></header>
   <script src="../assets/js/header.js"></script>
 
-  <main id="main-content" style="display:none">
+  <main id="main-content" class="mypage-container" style="display:none">
+    <h1 class="page-title">マイページ</h1>
     <p id="status" role="status" aria-live="polite"></p>
 
     <div class="mypage-sections">
@@ -417,6 +456,7 @@
       </section>
     </div>
   </main>
+  <div class="copyright-note">Copyright© 2026 考査村 All Rights Reserved.</div>
 
   <script src="../assets/js/api.js"></script>
   <script src="../assets/js/auth.js"></script>
@@ -446,6 +486,13 @@
         }
       }
 
+      function formatPostDate(dateStr) {
+        const d = new Date(dateStr);
+        if (Number.isNaN(d.getTime())) return String(dateStr || '');
+        const pad = n => String(n).padStart(2, '0');
+        return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      }
+
       function renderPosts(posts) {
         document.getElementById('postCount').textContent = String(posts.length);
         if (!posts.length) {
@@ -457,7 +504,7 @@
           const metaParts = [
             post.stream || '',
             post.contentType || '',
-            post.date || '',
+            formatPostDate(post.date),
             `いいね ${Number(post.likes || 0)}`,
             `バッド ${Number(post.bad || 0)}`
           ].filter(Boolean).map(escapeHtml).join(' · ');
@@ -468,7 +515,7 @@
               <div class="post-meta">${metaParts}</div>
               ${commentText ? `<p class="post-comment">${escapeHtml(commentText)}</p>` : ''}
               <div class="post-actions">
-                <a href="javascript:void(0)" class="view-post-file" data-file-id="${fileId}"><i class="fa-solid fa-eye" aria-hidden="true"></i>見る</a>
+                <button type="button" class="view-post-file" data-file-id="${fileId}"><i class="fa-solid fa-eye" aria-hidden="true"></i>見る</button>
                 <a href="search.html?editId=${encodeURIComponent(post.id)}"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>編集</a>
                 <button type="button" class="delete-post" data-id="${Number(post.id)}"><i class="fa-solid fa-trash" aria-hidden="true"></i>削除</button>
               </div>
@@ -517,8 +564,8 @@
         const summaryEl = document.getElementById('accountSummary');
         if (summaryEl) {
           const lines = [];
-          if (profile.name) lines.push(`<div>名前: <strong>${escapeHtml(profile.name)}</strong></div>`);
-          if (profile.email) lines.push(`<div>メールアドレス: <strong>${escapeHtml(profile.email)}</strong></div>`);
+          if (profile.name) lines.push(`<div class="account-summary-row"><span>名前: <strong>${escapeHtml(profile.name)}</strong></span><span class="readonly-badge">変更不可</span></div>`);
+          if (profile.email) lines.push(`<div class="account-summary-row"><span>メール: <strong>${escapeHtml(profile.email)}</strong></span><span class="readonly-badge">変更不可</span></div>`);
           if (lines.length) {
             summaryEl.innerHTML = lines.join('');
             summaryEl.hidden = false;
@@ -593,7 +640,10 @@
           await window.kosamuraAPI.deletePost(id, editDeletePassword);
           const posts = await window.kosamuraAPI.getMyPosts();
           renderPosts(posts);
-          showStatus('投稿を削除しました。', false);
+          if (postStatus) {
+            postStatus.textContent = '投稿を削除しました。';
+            postStatus.className = 'section-status success';
+          }
         } catch (error) {
           button.disabled = false;
           const msg = error.message || '投稿を削除できませんでした。';
@@ -601,7 +651,6 @@
             postStatus.textContent = msg;
             postStatus.className = 'section-status error';
           }
-          showStatus(msg, true);
         }
       });
 

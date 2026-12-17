@@ -1,0 +1,206 @@
+/* 共有UI・印刷テンプレートモーダル共通スタイル */
+.share-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.share-panel .share-intro {
+  color: #53647a;
+  font-size: 0.95rem;
+  line-height: 1.7;
+  margin: 0;
+}
+
+.share-panel .share-url-row {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.share-panel .share-url-input {
+  width: min(520px, 100%);
+  padding: 10px 12px;
+  border: 1px solid #dce4ef;
+  border-radius: 9px;
+  background: #f8fafc;
+  color: #263445;
+  font-size: 0.88rem;
+  text-align: left;
+  box-sizing: border-box;
+}
+
+.share-panel .share-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+}
+
+.share-panel .copy-btn,
+.share-panel .share-btn,
+.share-panel .print-btn,
+.share-panel .info-buttons a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 16px;
+  border-radius: 9px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+  box-sizing: border-box;
+}
+
+.share-panel .copy-btn {
+  background: #1769d2;
+  color: #ffffff;
+  border: 1px solid #1769d2;
+}
+
+.share-panel .copy-btn:hover {
+  background: #0e4fa9;
+  border-color: #0e4fa9;
+}
+
+.share-panel .copy-btn.copied {
+  background: #10b981;
+  border-color: #10b981;
+  color: #ffffff;
+}
+
+.share-panel .share-btn,
+.share-panel .print-btn,
+.share-panel .info-buttons a {
+  background: #ffffff;
+  color: #31577f;
+  border: 1px solid #d8e2ee;
+}
+
+.share-panel .share-btn:hover,
+.share-panel .print-btn:hover,
+.share-panel .info-buttons a:hover {
+  background: #f0f6fd;
+  border-color: #b7cfee;
+}
+
+.share-panel .copy-toast-wrap {
+  min-height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.share-panel .copy-toast {
+  display: none;
+  opacity: 0;
+  background: #263445;
+  color: #ffffff;
+  padding: 5px 14px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  transition: opacity 0.25s ease;
+  pointer-events: none;
+}
+
+.share-panel .share-note {
+  color: #68778a;
+  font-size: 0.82rem;
+  margin-top: 4px;
+}
+
+/* 印刷用テンプレートモーダル */
+.print-template-modal {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(0, 0, 0, 0.35);
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.print-template-dialog {
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 24px 20px 20px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.18);
+  width: min(400px, 100%);
+  text-align: center;
+}
+
+.print-template-title {
+  font-size: 1.12rem;
+  font-weight: 700;
+  color: #263445;
+  margin-bottom: 14px;
+}
+
+.print-template-desc {
+  margin: 0 0 14px;
+  color: #53647a;
+  font-size: 0.9rem;
+  text-align: left;
+}
+
+.print-template-links {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.print-template-links a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  background: #f8fafc;
+  border: 1px solid #dde3ec;
+  border-radius: 8px;
+  text-decoration: none;
+  color: #263445;
+  font-size: 0.92rem;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.print-template-links a:hover {
+  background: #eef4fb;
+  border-color: #b7cfee;
+}
+
+.print-template-close {
+  background: #6c757d;
+  color: #ffffff;
+  padding: 9px 22px;
+  border: none;
+  border-radius: 7px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.print-template-close:hover {
+  background: #5a6268;
+}
+
+@media (max-width: 600px) {
+  .share-panel .share-actions-row {
+    flex-direction: column;
+  }
+
+  .share-panel .copy-btn,
+  .share-panel .share-btn,
+  .share-panel .print-btn,
+  .share-panel .info-buttons a {
+    width: 100%;
+  }
+}

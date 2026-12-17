@@ -104,7 +104,7 @@
   <script src="../assets/js/api.js"></script>
   <script>
     (function(){
-      const api = new KosamuraAPI();
+      const api = window.kosamuraAPI;
       const container = document.getElementById('container');
 
       function escapeHtml(value) {
@@ -258,10 +258,13 @@
                   const setLinks = [], qLinks = [], aLinks = [];
                   for (const rr of cellRows) {
                     const n = normalizeContentTypeLabel(rr.contentType || rr[6] || '');
+                    const postId = Number(rr.id);
                     const fileId = Number(rr.fileId || rr.id);
-                    if (!fileId) continue;
+                    if (!Number.isSafeInteger(fileId) || fileId < 1) continue;
+                    const validPostId = Number.isSafeInteger(postId) && postId >= 1 ? postId : null;
                     const obj = {
-                      id: fileId,
+                      id: validPostId,
+                      fileId: fileId,
                       likes: Number(rr.likes || 0),
                       bad: Number(rr.bad || 0),
                       nickname: String(rr.nickname || ''),
@@ -388,9 +391,18 @@
           btn.innerHTML = `<i class="${iconClass}"></i> ${count}`;
         };
 
+        const parseServerCount = (val) => {
+          const n = Number(val);
+          return Number.isFinite(n) && n >= 0 ? Math.floor(n) : null;
+        };
+
         const attachVoteHandlers = (likeBtn, badBtn, fileObj) => {
-          const id = fileObj && fileObj.id;
-          if (!id) return;
+          const id = fileObj && Number.isSafeInteger(fileObj.id) && fileObj.id >= 1 ? fileObj.id : null;
+          if (!id) {
+            likeBtn.disabled = true;
+            badBtn.disabled = true;
+            return;
+          }
           const voteKey = 'vote_' + id;
           if (fileObj.userVote === 'good' || fileObj.userVote === 'bad') {
             localStorage.setItem(voteKey, fileObj.userVote);
@@ -404,6 +416,8 @@
             const wrap = likeBtn.parentElement;
             if (wrap && wrap.dataset.voteBusy === '1') return;
             if (wrap) wrap.dataset.voteBusy = '1';
+            likeBtn.disabled = true;
+            badBtn.disabled = true;
 
             let rollbackVote = localStorage.getItem(voteKey) || '';
             let rollbackLikes = Number(fileObj.likes || 0);
@@ -426,8 +440,9 @@
                   likeBtn.classList.remove('active');
                   localStorage.removeItem(voteKey);
                   applyCounts(Math.max(0, rollbackLikes - 1), rollbackBad);
-                  const res = await api.unlike(Number(id));
-                  const serverLikes = typeof res === 'number' && !Number.isNaN(res) ? res : Math.max(0, rollbackLikes - 1);
+                  const res = await api.unlike(id);
+                  const serverLikes = parseServerCount(res);
+                  if (serverLikes === null) throw new Error('評価数の取得結果が不正です');
                   applyCounts(serverLikes, rollbackBad);
                 } else {
                   let currentBad = rollbackBad;
@@ -436,8 +451,10 @@
                     localStorage.removeItem(voteKey);
                     currentBad = Math.max(0, rollbackBad - 1);
                     applyCounts(rollbackLikes, currentBad);
-                    const unbadRes = await api.unbad(Number(id));
-                    currentBad = typeof unbadRes === 'number' && !Number.isNaN(unbadRes) ? unbadRes : currentBad;
+                    const unbadRes = await api.unbad(id);
+                    const parsedBad = parseServerCount(unbadRes);
+                    if (parsedBad === null) throw new Error('評価数の取得結果が不正です');
+                    currentBad = parsedBad;
                     rollbackVote = '';
                     rollbackBad = currentBad;
                     applyCounts(rollbackLikes, currentBad);
@@ -445,8 +462,9 @@
                   likeBtn.classList.add('active');
                   localStorage.setItem(voteKey, 'good');
                   applyCounts(rollbackLikes + 1, currentBad);
-                  const likeRes = await api.like(Number(id));
-                  const serverLikes = typeof likeRes === 'number' && !Number.isNaN(likeRes) ? likeRes : rollbackLikes + 1;
+                  const likeRes = await api.like(id);
+                  const serverLikes = parseServerCount(likeRes);
+                  if (serverLikes === null) throw new Error('評価数の取得結果が不正です');
                   applyCounts(serverLikes, currentBad);
                 }
               } else {
@@ -454,8 +472,9 @@
                   badBtn.classList.remove('active');
                   localStorage.removeItem(voteKey);
                   applyCounts(rollbackLikes, Math.max(0, rollbackBad - 1));
-                  const res = await api.unbad(Number(id));
-                  const serverBad = typeof res === 'number' && !Number.isNaN(res) ? res : Math.max(0, rollbackBad - 1);
+                  const res = await api.unbad(id);
+                  const serverBad = parseServerCount(res);
+                  if (serverBad === null) throw new Error('評価数の取得結果が不正です');
                   applyCounts(rollbackLikes, serverBad);
                 } else {
                   let currentLikes = rollbackLikes;
@@ -464,8 +483,10 @@
                     localStorage.removeItem(voteKey);
                     currentLikes = Math.max(0, rollbackLikes - 1);
                     applyCounts(currentLikes, rollbackBad);
-                    const unlikeRes = await api.unlike(Number(id));
-                    currentLikes = typeof unlikeRes === 'number' && !Number.isNaN(unlikeRes) ? unlikeRes : currentLikes;
+                    const unlikeRes = await api.unlike(id);
+                    const parsedLikes = parseServerCount(unlikeRes);
+                    if (parsedLikes === null) throw new Error('評価数の取得結果が不正です');
+                    currentLikes = parsedLikes;
                     rollbackVote = '';
                     rollbackLikes = currentLikes;
                     applyCounts(currentLikes, rollbackBad);
@@ -473,8 +494,9 @@
                   badBtn.classList.add('active');
                   localStorage.setItem(voteKey, 'bad');
                   applyCounts(currentLikes, rollbackBad + 1);
-                  const badRes = await api.bad(Number(id));
-                  const serverBad = typeof badRes === 'number' && !Number.isNaN(badRes) ? badRes : rollbackBad + 1;
+                  const badRes = await api.bad(id);
+                  const serverBad = parseServerCount(badRes);
+                  if (serverBad === null) throw new Error('評価数の取得結果が不正です');
                   applyCounts(currentLikes, serverBad);
                 }
               }
@@ -491,6 +513,8 @@
               alert('評価の送信に失敗しました。再試行してください。');
             } finally {
               if (wrap) delete wrap.dataset.voteBusy;
+              likeBtn.disabled = false;
+              badBtn.disabled = false;
             }
           };
 
@@ -504,14 +528,18 @@
           row.className = 'menu-row';
           const left = document.createElement('div'); left.style = 'display:flex;align-items:center;gap:8px;';
           const btn = document.createElement('button');
+          btn.type = 'button';
           btn.innerHTML = `<span style="margin-right:0.6rem;"><i class="fa-solid fa-eye"></i></span>${escapeHtml(label)}`;
-          btn.addEventListener('click', () => { if (fileObj && fileObj.id) { openWithAdPolicy(fileObj.id); closeMenu(); } });
+          btn.addEventListener('click', () => {
+            const targetFileId = fileObj && (fileObj.fileId || fileObj.id);
+            if (targetFileId) { openWithAdPolicy(targetFileId); closeMenu(); }
+          });
           left.appendChild(btn);
           row.appendChild(left);
-          if (fileObj && fileObj.id) {
+          if (fileObj && (fileObj.id || fileObj.fileId)) {
             const rwrap = document.createElement('div'); rwrap.style = 'display:flex;gap:6px;align-items:center;';
-            const like = document.createElement('button'); like.className = 'rating-btn btn-like'; like.dataset.id = fileObj.id; like.innerHTML = `<i class="fa-regular fa-thumbs-up"></i> ${fileObj.likes||0}`;
-            const bad = document.createElement('button'); bad.className = 'rating-btn btn-bad'; bad.dataset.id = fileObj.id; bad.innerHTML = `<i class="fa-regular fa-thumbs-down"></i> ${fileObj.bad||0}`;
+            const like = document.createElement('button'); like.type = 'button'; like.className = 'rating-btn btn-like'; like.dataset.id = fileObj.id || ''; like.innerHTML = `<i class="fa-regular fa-thumbs-up"></i> ${fileObj.likes||0}`;
+            const bad = document.createElement('button'); bad.type = 'button'; bad.className = 'rating-btn btn-bad'; bad.dataset.id = fileObj.id || ''; bad.innerHTML = `<i class="fa-regular fa-thumbs-down"></i> ${fileObj.bad||0}`;
             attachVoteHandlers(like, bad, fileObj);
             rwrap.appendChild(like); rwrap.appendChild(bad); row.appendChild(rwrap);
           }

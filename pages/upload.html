@@ -792,7 +792,7 @@
         }
         li.append(iconWrap);
         const nameDiv = document.createElement('div'); nameDiv.className = 'file-name'; nameDiv.textContent = f.name; li.append(nameDiv);
-        const rm = document.createElement('button'); rm.className = 'remove-btn'; rm.textContent = '×';
+        const rm = document.createElement('button'); rm.type = 'button'; rm.className = 'remove-btn'; rm.textContent = '×';
         rm.onclick = () => { files.splice(i, 1); fileInput.value = ''; updateFileBtnLabel(); renderFileList(); };
         li.append(rm);
         fileList.append(li);

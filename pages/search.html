@@ -196,6 +196,7 @@
         </div>
       </div>
   </div>
+  </main>
   <div class="copyright-note">Copyright© 2026 考査村 All Rights Reserved.</div><br>
 <style>
 .copyright-note {
@@ -665,79 +666,95 @@ function showAdPopup(fileId) {
     // いいねボタン / バッドボタンの処理
     if (target.classList.contains('btn-like') || target.classList.contains('btn-bad')) {
       const isLike = target.classList.contains('btn-like');
-      const id = target.dataset.id;
+      const id = Number(target.dataset.id);
       const tr = target.closest('tr');
-      if (!tr || tr.dataset.voteBusy === '1') return;
+      if (!tr || !Number.isSafeInteger(id) || id < 1 || tr.dataset.voteBusy === '1') return;
       const likeBtn = tr.querySelector('.btn-like');
       const badBtn = tr.querySelector('.btn-bad');
-      const prev = localStorage.getItem('vote_' + id);
-      const prevLikeText = likeBtn ? likeBtn.textContent : '0';
-      const prevBadText = badBtn ? badBtn.textContent : '0';
-      const prevLikeActive = likeBtn ? likeBtn.classList.contains('active') : false;
-      const prevBadActive = badBtn ? badBtn.classList.contains('active') : false;
-      let likeCount = parseInt(prevLikeText.replace(/\D/g, ''), 10) || 0;
-      let badCount = parseInt(prevBadText.replace(/\D/g, ''), 10) || 0;
+      const voteKey = 'vote_' + id;
+      let rollbackVote = localStorage.getItem(voteKey) || '';
+      let rollbackLikes = parseInt((likeBtn ? likeBtn.textContent : '0').replace(/\D/g, ''), 10) || 0;
+      let rollbackBad = parseInt((badBtn ? badBtn.textContent : '0').replace(/\D/g, ''), 10) || 0;
+
+      const parseServerCount = (val) => {
+        const n = Number(val);
+        return Number.isFinite(n) && n >= 0 ? Math.floor(n) : null;
+      };
 
       tr.dataset.voteBusy = '1';
+      if (likeBtn) likeBtn.disabled = true;
+      if (badBtn) badBtn.disabled = true;
       (async () => {
         try {
           if (isLike) {
-            if (prev === 'good') {
+            if (rollbackVote === 'good') {
               likeBtn.classList.remove('active');
-              localStorage.removeItem('vote_' + id);
-              likeBtn.textContent = String(Math.max(0, likeCount - 1));
-              const serverLikes = await kosamuraAPI.unlike(Number(id));
+              localStorage.removeItem(voteKey);
+              likeBtn.textContent = String(Math.max(0, rollbackLikes - 1));
+              const serverLikes = parseServerCount(await kosamuraAPI.unlike(id));
+              if (serverLikes === null) throw new Error('評価数の取得結果が不正です');
               likeBtn.textContent = String(serverLikes);
             } else {
-              if (prev === 'bad' && badBtn) {
+              if (rollbackVote === 'bad' && badBtn) {
                 badBtn.classList.remove('active');
-                localStorage.removeItem('vote_' + id);
-                badBtn.textContent = String(Math.max(0, badCount - 1));
-                const serverBad = await kosamuraAPI.unbad(Number(id));
+                localStorage.removeItem(voteKey);
+                badBtn.textContent = String(Math.max(0, rollbackBad - 1));
+                const serverBad = parseServerCount(await kosamuraAPI.unbad(id));
+                if (serverBad === null) throw new Error('評価数の取得結果が不正です');
                 badBtn.textContent = String(serverBad);
+                rollbackVote = '';
+                rollbackBad = serverBad;
               }
               likeBtn.classList.add('active');
-              localStorage.setItem('vote_' + id, 'good');
-              likeBtn.textContent = String(likeCount + 1);
-              const serverLikes = await kosamuraAPI.like(Number(id));
+              localStorage.setItem(voteKey, 'good');
+              likeBtn.textContent = String(rollbackLikes + 1);
+              const serverLikes = parseServerCount(await kosamuraAPI.like(id));
+              if (serverLikes === null) throw new Error('評価数の取得結果が不正です');
               likeBtn.textContent = String(serverLikes);
             }
           } else {
-            if (prev === 'bad') {
+            if (rollbackVote === 'bad') {
               badBtn.classList.remove('active');
-              localStorage.removeItem('vote_' + id);
-              badBtn.textContent = String(Math.max(0, badCount - 1));
-              const serverBad = await kosamuraAPI.unbad(Number(id));
+              localStorage.removeItem(voteKey);
+              badBtn.textContent = String(Math.max(0, rollbackBad - 1));
+              const serverBad = parseServerCount(await kosamuraAPI.unbad(id));
+              if (serverBad === null) throw new Error('評価数の取得結果が不正です');
               badBtn.textContent = String(serverBad);
             } else {
-              if (prev === 'good' && likeBtn) {
+              if (rollbackVote === 'good' && likeBtn) {
                 likeBtn.classList.remove('active');
-                localStorage.removeItem('vote_' + id);
-                likeBtn.textContent = String(Math.max(0, likeCount - 1));
-                const serverLikes = await kosamuraAPI.unlike(Number(id));
+                localStorage.removeItem(voteKey);
+                likeBtn.textContent = String(Math.max(0, rollbackLikes - 1));
+                const serverLikes = parseServerCount(await kosamuraAPI.unlike(id));
+                if (serverLikes === null) throw new Error('評価数の取得結果が不正です');
                 likeBtn.textContent = String(serverLikes);
+                rollbackVote = '';
+                rollbackLikes = serverLikes;
               }
               badBtn.classList.add('active');
-              localStorage.setItem('vote_' + id, 'bad');
-              badBtn.textContent = String(badCount + 1);
-              const serverBad = await kosamuraAPI.bad(Number(id));
+              localStorage.setItem(voteKey, 'bad');
+              badBtn.textContent = String(rollbackBad + 1);
+              const serverBad = parseServerCount(await kosamuraAPI.bad(id));
+              if (serverBad === null) throw new Error('評価数の取得結果が不正です');
               badBtn.textContent = String(serverBad);
             }
           }
         } catch (err) {
-          if (prev) localStorage.setItem('vote_' + id, prev);
-          else localStorage.removeItem('vote_' + id);
+          if (rollbackVote) localStorage.setItem(voteKey, rollbackVote);
+          else localStorage.removeItem(voteKey);
           if (likeBtn) {
-            likeBtn.textContent = prevLikeText;
-            likeBtn.classList.toggle('active', prevLikeActive);
+            likeBtn.textContent = String(rollbackLikes);
+            likeBtn.classList.toggle('active', rollbackVote === 'good');
           }
           if (badBtn) {
-            badBtn.textContent = prevBadText;
-            badBtn.classList.toggle('active', prevBadActive);
+            badBtn.textContent = String(rollbackBad);
+            badBtn.classList.toggle('active', rollbackVote === 'bad');
           }
           alert(err && err.message ? err.message : '評価の更新に失敗しました');
         } finally {
           delete tr.dataset.voteBusy;
+          if (likeBtn) likeBtn.disabled = false;
+          if (badBtn) badBtn.disabled = false;
         }
       })();
       return;
