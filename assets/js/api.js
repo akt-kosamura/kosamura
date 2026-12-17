@@ -51,8 +51,6 @@ class KosamuraAPI {
   async completeRegistration(details) {
     const result = await this._post('completeRegistration', details, { auth: false });
     this._clearVoteState();
-    localStorage.removeItem('freeModeEnd');
-    localStorage.removeItem('viewTickets');
     return result;
   }
 
@@ -78,8 +76,6 @@ class KosamuraAPI {
       userAgent: clientInfo.userAgent || ''
     }, { auth: false });
     this._clearVoteState();
-    localStorage.removeItem('freeModeEnd');
-    localStorage.removeItem('viewTickets');
     return result;
   }
 
@@ -130,46 +126,10 @@ class KosamuraAPI {
     return response.result;
   }
 
-  async getRewardStatus() {
-    const response = await this._post('getRewardStatus');
-    if (!response.result) throw new Error('報酬ステータスを取得できませんでした');
-    if (typeof window !== 'undefined' && typeof window.setRewardState === 'function') {
-      window.setRewardState(response.result);
-    }
-    return response.result;
-  }
-
-  async addUserReward(rewardToken, hours, tickets) {
-    const response = await this._post('addUserReward', {
-      rewardToken,
-      hours: Number(hours) || 0,
-      tickets: Number(tickets) || 0
-    });
-    if (!response.result) throw new Error('報酬を反映できませんでした');
-    if (typeof window !== 'undefined' && typeof window.setRewardState === 'function') {
-      window.setRewardState(response.result);
-    }
-    return response.result;
-  }
-
-  async consumeTicket() {
-    const response = await this._post('consumeTicket');
-    if (!response.result) throw new Error('チケットを消費できませんでした');
-    if (typeof window !== 'undefined' && typeof window.setRewardState === 'function') {
-      window.setRewardState(response.result);
-    }
-    return response.result;
-  }
-
   async updateMyProfile(profileData) {
     const response = await this._post('updateMyProfile', { profileData });
     if (!response.profile) throw new Error('プロフィールを更新できませんでした');
     localStorage.setItem('kosamura_user_profile', JSON.stringify(response.profile));
-    if (typeof window !== 'undefined' &&
-        typeof window.setRewardState === 'function' &&
-        ('timer' in response.profile || 'ticket' in response.profile)) {
-      window.setRewardState(response.profile);
-    }
     return response.profile;
   }
 
@@ -192,11 +152,7 @@ class KosamuraAPI {
     localStorage.removeItem('kosamura_user_profile');
     localStorage.removeItem('kosamura_admin_token');
     localStorage.removeItem('admin_auth');
-    localStorage.removeItem('freeModeEnd');
-    localStorage.removeItem('viewTickets');
-    if (typeof window !== 'undefined' && typeof window.setRewardState === 'function') {
-      window.setRewardState({ timer: 0, ticket: 0 });
-    }
+    this._clearLocalReward();
   }
 
   async adminListUsers() {
@@ -245,7 +201,7 @@ class KosamuraAPI {
     }
     return {
       id: postId,
-      rewardToken: String(result.rewardToken || '')
+      rewardToken: result.rewardToken ? String(result.rewardToken) : ''
     };
   }
 
@@ -356,6 +312,70 @@ class KosamuraAPI {
     return result;
   }
 
+  _normalizeReward(raw) {
+    return {
+      timer: Math.max(0, Math.floor(Number(raw && raw.timer) || 0)),
+      ticket: Math.max(0, Math.floor(Number(raw && raw.ticket) || 0))
+    };
+  }
+
+  _syncLocalReward(reward) {
+    const normalized = this._normalizeReward(reward);
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('freeModeEnd', String(normalized.timer));
+      localStorage.setItem('viewTickets', String(normalized.ticket));
+      try {
+        const rawProfile = localStorage.getItem('kosamura_user_profile');
+        if (rawProfile) {
+          const profile = JSON.parse(rawProfile);
+          if (profile && typeof profile === 'object') {
+            profile.timer = normalized.timer;
+            profile.ticket = normalized.ticket;
+            localStorage.setItem('kosamura_user_profile', JSON.stringify(profile));
+          }
+        }
+      } catch (e) {}
+    }
+    if (typeof window !== 'undefined' && typeof window.updateFreeModeStatus === 'function') {
+      try { window.updateFreeModeStatus(); } catch (e) {}
+    }
+    return normalized;
+  }
+
+  _clearLocalReward() {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem('freeModeEnd');
+      localStorage.removeItem('viewTickets');
+    }
+    if (typeof window !== 'undefined' && typeof window.updateFreeModeStatus === 'function') {
+      try { window.updateFreeModeStatus(); } catch (e) {}
+    }
+  }
+
+  async getRewardStatus() {
+    if (!this.sessionToken) {
+      return this._syncLocalReward({ timer: 0, ticket: 0 });
+    }
+    const response = await this._post('getRewardStatus');
+    return this._syncLocalReward(response.result || {});
+  }
+
+  async addUserReward(rewardToken, hours = 0, tickets = 0) {
+    const response = await this._post('addUserReward', {
+      rewardToken: rewardToken || '',
+      hours: Number(hours) || 0,
+      tickets: Math.floor(Number(tickets) || 0)
+    });
+    return this._syncLocalReward(response.result || {});
+  }
+
+  async consumeTicket() {
+    const response = await this._post('consumeTicket');
+    const res = response.result || {};
+    this._syncLocalReward(res);
+    return res;
+  }
+
   async openFileInNewTab(fileId, options = {}) {
     const popup = window.open('about:blank', '_blank');
     if (!popup) throw new Error('ポップアップがブロックされました');
@@ -412,7 +432,7 @@ class KosamuraAPI {
     }
     popup.opener = null;
     try {
-      if (options.consumeTicket) {
+      if (options && options.consumeTicket) {
         await this.consumeTicket();
       }
       const token = await this.getTemporaryAccessToken(fileId);

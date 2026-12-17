@@ -3,15 +3,7 @@
   const script = document.currentScript;
   if (!header || !script) return;
 
-  let rootUrl;
-  try {
-    rootUrl = script.src
-      ? new URL('../../', script.src)
-      : new URL('./', window.location.href);
-  } catch (e) {
-    rootUrl = new URL('./', window.location.href);
-  }
-
+  const rootUrl = new URL('../../', script.src);
   const links = [
     { path: 'index.html', icon: 'fa-home', label: 'ホーム' },
     { path: 'pages/table.html', icon: 'fa-list-check', label: '考査一覧' },
@@ -62,18 +54,41 @@
       </nav>
     </div>`;
 
+  function readRewardSnapshot() {
+    let timer = parseInt(localStorage.getItem('freeModeEnd') || '0', 10) || 0;
+    let ticket = parseInt(localStorage.getItem('viewTickets') || '0', 10) || 0;
+    try {
+      const rawProfile = localStorage.getItem('kosamura_user_profile');
+      if (rawProfile) {
+        const profile = JSON.parse(rawProfile);
+        if (profile && typeof profile === 'object') {
+          if (profile.timer !== undefined) {
+            timer = Math.max(0, Math.floor(Number(profile.timer) || 0));
+          }
+          if (profile.ticket !== undefined) {
+            ticket = Math.max(0, Math.floor(Number(profile.ticket) || 0));
+          }
+        }
+      }
+    } catch (e) {}
+    return { timer: Math.max(0, timer), ticket: Math.max(0, ticket) };
+  }
+
+  window.getRewardState = readRewardSnapshot;
+
   window.isInFreeMode = function () {
-    const freeModeEnd = localStorage.getItem('freeModeEnd');
+    const freeModeEnd = readRewardSnapshot().timer;
     if (!freeModeEnd) return false;
-    return Date.now() < parseInt(freeModeEnd, 10);
+    return Date.now() < freeModeEnd;
   };
 
   window.updateFreeModeStatus = function () {
     const status = document.getElementById('freeModeStatus');
     if (!status) return;
 
-    const tickets = parseInt(localStorage.getItem('viewTickets') || '0', 10);
-    const freeModeEnd = parseInt(localStorage.getItem('freeModeEnd') || '0', 10);
+    const reward = readRewardSnapshot();
+    const tickets = reward.ticket;
+    const freeModeEnd = reward.timer;
     const remaining = Math.max(0, freeModeEnd - Date.now());
     if (remaining <= 0 && tickets <= 0) {
       status.textContent = '問題アップロードで待ち時間ゼロ';
@@ -89,4 +104,21 @@
 
   window.updateFreeModeStatus();
   window.setInterval(window.updateFreeModeStatus, 1000);
+
+  function syncServerRewardOnLoad() {
+    const token = localStorage.getItem('kosamura_session_token');
+    if (!token) return;
+    const trySync = () => {
+      if (window.kosamuraAPI && typeof window.kosamuraAPI.getRewardStatus === 'function') {
+        window.kosamuraAPI.getRewardStatus().catch(() => {});
+        return true;
+      }
+      return false;
+    };
+    if (!trySync()) {
+      window.addEventListener('DOMContentLoaded', trySync, { once: true });
+      window.addEventListener('load', trySync, { once: true });
+    }
+  }
+  syncServerRewardOnLoad();
 })();
