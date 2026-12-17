@@ -830,3 +830,25 @@ input[type="radio"]:focus {
     /* スタイルは新しいinput[type="checkbox"]ルールで統一 */
   }
 } 
+
+@media (min-width: 1024px) {
+  body.upload-page #main-content {
+    max-width: 1320px;
+  }
+
+  .upload-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+  }
+
+  body.upload-page .upload-grid .card {
+    max-width: none;
+    margin: 0;
+  }
+
+  body.upload-page .upload-grid #step2Card {
+    margin-top: 0 !important;
+  }
+}

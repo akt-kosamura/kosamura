@@ -17,7 +17,7 @@ body {
 }
 
 .announcement {
-  top: 130px;
+  top: var(--header-height, 108px);
   z-index: 900;
   padding: 8px 0;
   color: #70520b;
@@ -33,12 +33,12 @@ body {
 #main-content {
   width: min(1200px, calc(100% - 40px));
   max-width: none;
-  margin: 174px auto 36px;
-  padding: 20px 0 36px;
+  margin: calc(var(--header-height, 108px) + var(--announcement-height, 36px) + 16px) auto 36px;
+  padding: 8px 0 36px;
 }
 
 body.share-page #main-content {
-  margin-top: 150px;
+  margin-top: calc(var(--header-height, 108px) + 20px);
 }
 
 .home-hero {
@@ -451,17 +451,12 @@ body.share-page #main-content {
 @media (max-width: 900px) {
   #main-content {
     width: calc(100% - 32px);
-    margin-top: 194px;
   }
 
   .home-hero {
     grid-template-columns: 1fr;
     gap: 22px;
     padding: 24px;
-  }
-
-  body.share-page #main-content {
-    margin-top: 174px;
   }
 
   #history-card,
@@ -473,18 +468,9 @@ body.share-page #main-content {
 }
 
 @media (max-width: 600px) {
-  .announcement {
-    top: 250px;
-  }
-
   #main-content {
     width: calc(100% - 24px);
-    margin-top: 294px;
-    padding-top: 16px;
-  }
-
-  body.share-page #main-content {
-    margin-top: 205px;
+    padding-top: 8px;
   }
 
   .home-hero {

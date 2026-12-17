@@ -109,6 +109,22 @@
   window.updateFreeModeStatus();
   window.setInterval(window.updateFreeModeStatus, 1000);
 
+  function syncHeaderOffsets() {
+    const h = header.offsetHeight || 0;
+    document.documentElement.style.setProperty('--header-height', `${h}px`);
+    const ann = document.getElementById('announcement-bar');
+    if (ann) {
+      ann.style.top = `${h}px`;
+      const ah = ann.offsetHeight || 0;
+      document.documentElement.style.setProperty('--announcement-height', `${ah}px`);
+    } else {
+      document.documentElement.style.setProperty('--announcement-height', '0px');
+    }
+  }
+  syncHeaderOffsets();
+  window.addEventListener('resize', syncHeaderOffsets);
+  window.addEventListener('load', syncHeaderOffsets);
+
   function syncServerRewardOnLoad() {
     const token = localStorage.getItem('kosamura_session_token');
     if (!token) return;
