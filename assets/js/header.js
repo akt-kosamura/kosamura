@@ -32,10 +32,7 @@
 
   const navItems = links.map(link => {
     const url = link.href || new URL(link.path, rootUrl).href;
-    const isActive = !link.external && (
-      link.path === currentPage ||
-      (currentPage === 'pages/upload_1.html' && link.path === 'pages/upload.html')
-    );
+    const isActive = !link.external && link.path === currentPage;
     const target = link.external
       ? ' target="_blank" rel="noopener noreferrer"'
       : '';
@@ -96,9 +93,16 @@
       return;
     }
 
-    const totalMinutes = Math.floor(remaining / (60 * 1000));
-    const timeText = `${totalMinutes}分`;
-    status.innerHTML = `フリー <i class="fa-solid fa-clock" style="margin:0 6px; color:#28a745"></i><span style="margin-left:1px;">${timeText}</span> <span style="margin-left:8px;"><i class="fa-solid fa-ticket" style="margin-left:8px; color:#28a745"></i> ${tickets}</span>`;
+    let timeText = '0分';
+    if (remaining > 0) {
+      if (remaining < 60 * 1000) {
+        timeText = `${Math.ceil(remaining / 1000)}秒`;
+      } else {
+        const totalMinutes = Math.floor(remaining / (60 * 1000));
+        timeText = `${totalMinutes}分`;
+      }
+    }
+    status.innerHTML = `フリー <i class="fa-solid fa-clock" style="margin:0 6px; color:#28a745"></i><span style="margin-left:1px;">${timeText}</span> <span style="margin-left:8px;"><i class="fa-solid fa-ticket" style="color:#28a745"></i> ${tickets}</span>`;
     status.className = 'free-mode-status free';
   };
 

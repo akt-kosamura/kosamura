@@ -29,7 +29,7 @@
 <body class="share-page">
   <header id="site-header"></header>
   <script src="../assets/js/header.js"></script>
-  <main id="main-content">
+  <main id="main-content" style="display: none;">
     <h1 class="hero-title">共有・拡散</h1>
     <div class="subtitle">このサイトを友達やクラスに広めてください</div>
     <div class="dynamic-card">
@@ -38,7 +38,7 @@
         秋高考査村を友達やクラス、学校に広めよう！
       </div>
       <div style="margin:1.2em 0 0.5em 0; display:flex; gap:0.5em; align-items:center; justify-content:center; flex-wrap:wrap;">
-        <input type="text" id="siteUrl" class="share-url-input" value="https://akt-kosamura.github.io/kosamura/?OpenExternalBrowser=1" readonly style="width:25em; max-width:90vw; font-size:1.05em; padding:0.5em 0.7em; border:1px solid #d1d1d6; border-radius:8px; background:#f9f9fb; color:#333; text-align:center;">
+        <input type="text" id="siteUrl" class="share-url-input" value="https://akt-kosamura.github.io/kosamura/?openExternalBrowser=1" readonly style="width:25em; max-width:90vw; font-size:1.05em; padding:0.5em 0.7em; border:1px solid #d1d1d6; border-radius:8px; background:#f9f9fb; color:#333; text-align:center;">
       </div>
       <div style="display:flex; justify-content:center; margin-bottom:0.5em;">
         <button class="copy-btn" id="copyBtn" onclick="copyButton('siteUrl')" style="background:var(--accent); color:#fff; border:none; border-radius:8px; padding:0.5em 1.2em; font-size:1em; cursor:pointer; transition:background 0.2s; margin-left:0.2em; display:flex; align-items:center; gap:0.5em;"><i class="fa-regular fa-copy"></i> コピー</button>
@@ -49,7 +49,7 @@
       <div class="share-buttons" style="display:flex; flex-wrap:wrap; gap:1em; justify-content:center; margin-bottom:1.2em;">
         <a
           id="twitterBtn"
-          href="https://twitter.com/intent/tweet?text=無料で使える過去問共有サイト「秋高考査村」%0A考査問題に限らず、テスト問題をアップロード・閲覧できるサービスです。%0A%0Ahttps://akt-kosamura.github.io/kosamura/?OpenExternalBrowser=1%0A%0A%23考査村%20%23過去問"
+          href="https://twitter.com/intent/tweet?text=無料で使える過去問共有サイト「秋高考査村」%0A考査問題に限らず、テスト問題をアップロード・閲覧できるサービスです。%0A%0Ahttps://akt-kosamura.github.io/kosamura/?openExternalBrowser=1%0A%0A%23考査村%20%23過去問"
           class="share-btn"
           style="background:#fff; color:var(--accent); border:1.5px solid var(--accent); border-radius:8px; font-size:1.05rem; font-weight:bold; cursor:pointer; padding:0.7rem 1.5rem; transition:background 0.2s, color 0.2s; display:flex; align-items:center; gap:0.5em; text-decoration:none;"
           target="_blank" rel="noopener noreferrer"
@@ -136,29 +136,43 @@
 
 
   <script>
-    function copyButton(elementId) {
-      var element = document.getElementById(elementId);
-      navigator.clipboard.writeText(element.value || element.textContent);
-      // トースト表示
-      var toast = document.getElementById('copyToast');
-      toast.style.display = 'block';
-      setTimeout(function() { toast.style.opacity = 1; }, 10);
-      setTimeout(function() {
-        toast.style.opacity = 0;
-        setTimeout(function() { toast.style.display = 'none'; }, 400);
-      }, 1600);
-      // ボタンデザイン変更
-      var btn = document.getElementById('copyBtn');
-      var originalBg = btn.style.background;
-      var originalColor = btn.style.color;
-      btn.style.background = '#e0e0e0';
-      btn.style.color = '#0071e3';
-      btn.innerHTML = '<i class="fa-regular fa-copy"></i> コピーしました！';
-      setTimeout(function() {
-        btn.style.background = originalBg;
-        btn.style.color = originalColor;
-        btn.innerHTML = '<i class="fa-regular fa-copy"></i> コピー';
-      }, 1400);
+    let copyBtnResetTimer = null;
+    let copyToastFadeTimer = null;
+    let copyToastHideTimer = null;
+    async function copyButton(elementId) {
+      const element = document.getElementById(elementId);
+      const text = element ? (element.value || element.textContent) : '';
+      const toast = document.getElementById('copyToast');
+      const btn = document.getElementById('copyBtn');
+      const showCopyToast = (msg) => {
+        if (!toast) return;
+        clearTimeout(copyToastFadeTimer);
+        clearTimeout(copyToastHideTimer);
+        toast.textContent = msg;
+        toast.style.display = 'block';
+        setTimeout(() => { toast.style.opacity = 1; }, 10);
+        copyToastFadeTimer = setTimeout(() => {
+          toast.style.opacity = 0;
+          copyToastHideTimer = setTimeout(() => { toast.style.display = 'none'; }, 400);
+        }, 1600);
+      };
+      try {
+        await navigator.clipboard.writeText(text);
+        showCopyToast('コピーしました！');
+        if (btn) {
+          clearTimeout(copyBtnResetTimer);
+          btn.style.background = '#e0e0e0';
+          btn.style.color = '#0071e3';
+          btn.innerHTML = '<i class="fa-regular fa-copy"></i> コピーしました！';
+          copyBtnResetTimer = setTimeout(() => {
+            btn.style.background = 'var(--accent)';
+            btn.style.color = '#fff';
+            btn.innerHTML = '<i class="fa-regular fa-copy"></i> コピー';
+          }, 1400);
+        }
+      } catch (err) {
+        showCopyToast('コピーに失敗しました');
+      }
     }
   </script>
 

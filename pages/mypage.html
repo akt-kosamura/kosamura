@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="kosamura-api-base" content="https://script.google.com/macros/s/AKfycbzS-uZ4c1OMBcCSq38G1Vx7a04BO3R7n7SLRJNVGSRS4AcjuYlDPSzTYDhMbpVebAnJ/exec">
   <title>マイページ - 考査村</title>
+  <link rel="icon" href="../assets/icon.png">
   <link rel="stylesheet" href="../assets/css/common.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
   <style>
@@ -89,6 +90,50 @@
     #status.error {
       border-color: var(--mp-danger-line);
       background: #fffafa;
+    }
+
+    #status.success {
+      border-color: #b7ebc6;
+      background: #f0fdf4;
+      color: #166534;
+    }
+
+    .section-status {
+      margin: 0 0 12px;
+      padding: 8px 12px;
+      border-radius: 7px;
+      font-size: 0.9rem;
+    }
+    .section-status:empty { display: none; }
+    .section-status.error {
+      border: 1px solid var(--mp-danger-line);
+      background: #fffafa;
+      color: var(--mp-danger);
+    }
+
+    .account-summary {
+      display: grid;
+      gap: 4px;
+      margin: 0 0 16px;
+      padding: 12px 14px;
+      border-radius: 8px;
+      background: #f8fafc;
+      border: 1px solid var(--mp-line-subtle);
+      font-size: 0.92rem;
+      color: var(--mp-muted);
+    }
+    .account-summary strong { color: var(--mp-text); }
+
+    select {
+      width: 100%;
+      max-width: 440px;
+      min-height: 42px;
+      padding: 8px 12px;
+      border: 1px solid #c8d2e0;
+      border-radius: 8px;
+      background: #ffffff;
+      color: var(--mp-text);
+      font: inherit;
     }
 
     form {
@@ -315,6 +360,7 @@
     <div class="mypage-sections">
       <section>
         <h2>登録情報</h2>
+        <div id="accountSummary" class="account-summary" hidden></div>
         <form id="profileForm">
           <div class="field-group">
             <label for="nickname">ニックネーム</label>
@@ -322,7 +368,11 @@
           </div>
           <div class="field-group">
             <label for="grade">学年</label>
-            <input id="grade" type="text" maxlength="40" required>
+            <select id="grade" required>
+              <option value="高1">高1</option>
+              <option value="高2">高2</option>
+              <option value="高3">高3</option>
+            </select>
           </div>
           <div class="field-group">
             <label for="className">クラス</label>
@@ -340,6 +390,7 @@
 
       <section>
         <h2>自分の投稿（<span id="postCount">0</span>件）</h2>
+        <p id="postStatus" class="section-status" role="status" aria-live="polite"></p>
         <div id="postList" class="post-list">読み込み中…</div>
       </section>
 
@@ -388,34 +439,106 @@
 
       function showStatus(message, isError) {
         status.textContent = message;
-        status.className = isError ? 'error' : '';
+        if (!message) {
+          status.className = '';
+        } else {
+          status.className = isError ? 'error' : 'success';
+        }
+      }
+
+      function renderPosts(posts) {
+        document.getElementById('postCount').textContent = String(posts.length);
+        if (!posts.length) {
+          postList.textContent = '投稿はありません。';
+          return;
+        }
+        postList.innerHTML = posts.map(post => {
+          const commentText = String(post.comment || '').trim();
+          const metaParts = [
+            post.stream || '',
+            post.contentType || '',
+            post.date || '',
+            `いいね ${Number(post.likes || 0)}`,
+            `バッド ${Number(post.bad || 0)}`
+          ].filter(Boolean).map(escapeHtml).join(' · ');
+          const fileId = Number(post.fileId || post.id);
+          return `
+            <article class="post-card" data-post-id="${Number(post.id)}">
+              <h3>${escapeHtml(post.grade)} / ${escapeHtml(post.year)} / ${escapeHtml(post.type)} / ${escapeHtml(post.subject)}</h3>
+              <div class="post-meta">${metaParts}</div>
+              ${commentText ? `<p class="post-comment">${escapeHtml(commentText)}</p>` : ''}
+              <div class="post-actions">
+                <a href="javascript:void(0)" class="view-post-file" data-file-id="${fileId}"><i class="fa-solid fa-eye" aria-hidden="true"></i>見る</a>
+                <a href="search.html?editId=${encodeURIComponent(post.id)}"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>編集</a>
+                <button type="button" class="delete-post" data-id="${Number(post.id)}"><i class="fa-solid fa-trash" aria-hidden="true"></i>削除</button>
+              </div>
+            </article>
+          `;
+        }).join('');
+      }
+
+      function promptDeletePassword() {
+        return new Promise(resolve => {
+          const overlay = document.createElement('div');
+          overlay.style.cssText = 'position:fixed;inset:0;z-index:5000;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;padding:16px;';
+          overlay.innerHTML = `
+            <div style="background:#fff;padding:18px;border-radius:10px;max-width:420px;width:100%;box-shadow:0 8px 30px rgba(0,0,0,0.22);">
+              <h3 style="margin:0 0 8px;font-size:1rem;">削除用パスワードの確認</h3>
+              <p style="margin:0 0 10px;font-size:0.9rem;color:#555;">投稿時に編集・削除用パスワードを設定している場合は入力してください（未設定の場合は空欄でOK）。</p>
+              <input id="mypageDeletePwInput" type="password" autocomplete="current-password" placeholder="編集・削除用パスワード" style="width:100%;margin-bottom:12px;">
+              <div style="display:flex;gap:8px;justify-content:flex-end;">
+                <button type="button" id="mypageDeletePwCancel" style="background:#fff;color:#333;border:1px solid #ccc;">キャンセル</button>
+                <button type="button" id="mypageDeletePwOk" style="background:#b42318;color:#fff;">削除する</button>
+              </div>
+            </div>
+          `;
+          document.body.appendChild(overlay);
+          const input = overlay.querySelector('#mypageDeletePwInput');
+          const close = (val) => {
+            document.removeEventListener('keydown', onKey);
+            overlay.remove();
+            resolve(val);
+          };
+          const onKey = (e) => {
+            if (e.key === 'Escape') close(null);
+            if (e.key === 'Enter') close(input.value);
+          };
+          document.addEventListener('keydown', onKey);
+          overlay.addEventListener('click', (e) => { if (e.target === overlay) close(null); });
+          overlay.querySelector('#mypageDeletePwCancel').addEventListener('click', () => close(null));
+          overlay.querySelector('#mypageDeletePwOk').addEventListener('click', () => close(input.value));
+          setTimeout(() => input.focus(), 20);
+        });
       }
 
       async function loadPage(profile) {
         if (!profile || currentProfile) return;
         currentProfile = profile;
+        const summaryEl = document.getElementById('accountSummary');
+        if (summaryEl) {
+          const lines = [];
+          if (profile.name) lines.push(`<div>名前: <strong>${escapeHtml(profile.name)}</strong></div>`);
+          if (profile.email) lines.push(`<div>メールアドレス: <strong>${escapeHtml(profile.email)}</strong></div>`);
+          if (lines.length) {
+            summaryEl.innerHTML = lines.join('');
+            summaryEl.hidden = false;
+          }
+        }
         document.getElementById('nickname').value = profile.nickname || '';
-        document.getElementById('grade').value = profile.grade || '';
+        const gradeEl = document.getElementById('grade');
+        const gradeVal = profile.grade || '';
+        if (gradeVal && !Array.from(gradeEl.options).some(opt => opt.value === gradeVal)) {
+          const opt = document.createElement('option');
+          opt.value = gradeVal;
+          opt.textContent = gradeVal;
+          gradeEl.appendChild(opt);
+        }
+        gradeEl.value = gradeVal || '高1';
         document.getElementById('className').value = profile.className || '';
         document.getElementById('showNickname').checked = profile.showNickname === true;
         try {
           const posts = await window.kosamuraAPI.getMyPosts();
-          document.getElementById('postCount').textContent = String(posts.length);
-          if (!posts.length) {
-            postList.textContent = '投稿はありません。';
-            return;
-          }
-          postList.innerHTML = posts.map(post => `
-            <article class="post-card">
-              <h3>${escapeHtml(post.grade)} / ${escapeHtml(post.year)} / ${escapeHtml(post.type)} / ${escapeHtml(post.subject)}</h3>
-              <div class="post-meta">${escapeHtml(post.contentType)} · ${escapeHtml(post.date)}</div>
-              <p class="post-comment">${escapeHtml(post.comment)}</p>
-              <div class="post-actions">
-                <a href="search.html?editId=${encodeURIComponent(post.id)}"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>編集</a>
-                <button type="button" class="delete-post" data-id="${Number(post.id)}"><i class="fa-solid fa-trash" aria-hidden="true"></i>削除</button>
-              </div>
-            </article>
-          `).join('');
+          renderPosts(posts);
         } catch (error) {
           postList.textContent = error.message || '投稿を取得できませんでした。';
         }
@@ -447,29 +570,38 @@
       });
 
       postList.addEventListener('click', async event => {
+        const viewLink = event.target.closest('.view-post-file');
+        if (viewLink) {
+          event.preventDefault();
+          const fileId = Number(viewLink.dataset.fileId);
+          if (fileId) {
+            window.kosamuraAPI.openFileInNewTab(fileId).catch(err => alert(err.message));
+          }
+          return;
+        }
         const button = event.target.closest('.delete-post');
         if (!button) return;
+        const postStatus = document.getElementById('postStatus');
+        if (postStatus) { postStatus.textContent = ''; postStatus.className = 'section-status'; }
         const id = Number(button.dataset.id);
         if (!Number.isSafeInteger(id) || id < 1 ||
             !confirm('この投稿を削除しますか？')) return;
-        const editDeletePassword = window.prompt(
-          '投稿時に設定した編集・削除用パスワードを入力してください。未設定の場合は空欄にしてください。',
-          ''
-        );
+        const editDeletePassword = await promptDeletePassword();
         if (editDeletePassword === null) return;
         button.disabled = true;
         try {
           await window.kosamuraAPI.deletePost(id, editDeletePassword);
           const posts = await window.kosamuraAPI.getMyPosts();
-          document.getElementById('postCount').textContent = String(posts.length);
-          if (!posts.length) {
-            postList.textContent = '投稿はありません。';
-          } else {
-            location.reload();
-          }
+          renderPosts(posts);
+          showStatus('投稿を削除しました。', false);
         } catch (error) {
           button.disabled = false;
-          showStatus(error.message || '投稿を削除できませんでした。', true);
+          const msg = error.message || '投稿を削除できませんでした。';
+          if (postStatus) {
+            postStatus.textContent = msg;
+            postStatus.className = 'section-status error';
+          }
+          showStatus(msg, true);
         }
       });
 

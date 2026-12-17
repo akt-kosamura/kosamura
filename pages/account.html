@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="kosamura-api-base" content="https://script.google.com/macros/s/AKfycbzS-uZ4c1OMBcCSq38G1Vx7a04BO3R7n7SLRJNVGSRS4AcjuYlDPSzTYDhMbpVebAnJ/exec">
   <title>アカウント - 考査村</title>
+  <link rel="icon" href="../assets/icon.png">
   <link rel="stylesheet" href="../assets/css/common.css">
   <link rel="stylesheet" href="../assets/css/pages/account.css">
 </head>
@@ -36,19 +37,27 @@
       <h2>新規登録</h2>
       <label for="requestEmail">メールアドレス</label>
       <input id="requestEmail" type="email" autocomplete="email" required>
-      <p class="field-hint">e-akita.ed.jpのメールアドレスを入力してください。</p>
+      <p class="field-hint">学校指定のメールアドレス（例: akt...@e-akita.ed.jp）または許可されたメールアドレスを入力してください。</p>
       <button type="submit" class="secondary-button">登録リンクを送信</button>
     </form>
 
     <form id="registerForm" hidden>
       <label for="registerPassword">パスワード</label>
-      <input id="registerPassword" type="password" autocomplete="new-password" required>
+      <input id="registerPassword" type="password" autocomplete="new-password" minlength="8" required>
+      <p class="field-hint">8文字以上で入力してください。</p>
+      <label for="registerPasswordConfirm">パスワード（確認）</label>
+      <input id="registerPasswordConfirm" type="password" autocomplete="new-password" minlength="8" required>
       <label for="nickname">ニックネーム</label>
       <input id="nickname" type="text" maxlength="40" autocomplete="nickname" required>
       <label for="name">名前</label>
       <input id="name" type="text" maxlength="80" autocomplete="name" required>
       <label for="grade">学年</label>
-      <input id="grade" type="text" maxlength="40" required>
+      <select id="grade" required>
+        <option value="" selected disabled>選択してください</option>
+        <option value="高1">高1</option>
+        <option value="高2">高2</option>
+        <option value="高3">高3</option>
+      </select>
       <label for="className">クラス</label>
       <input id="className" type="text" maxlength="40" required>
       <label for="registrationShowNickname">投稿一覧でのニックネーム表示</label>
@@ -73,8 +82,19 @@
     (function () {
       const params = new URLSearchParams(location.search);
       const fragmentParams = new URLSearchParams(location.hash.replace(/^#/, ''));
-      const token = fragmentParams.get('token') || params.get('token') || '';
-      const mode = fragmentParams.get('mode') || params.get('mode') || '';
+      let token = fragmentParams.get('token') || params.get('token') || '';
+      let mode = fragmentParams.get('mode') || params.get('mode') || '';
+      if (token) {
+        sessionStorage.setItem('kosamura_pending_token', token);
+        if (mode) sessionStorage.setItem('kosamura_pending_mode', mode);
+      } else if (!mode) {
+        const savedToken = sessionStorage.getItem('kosamura_pending_token') || '';
+        const savedMode = sessionStorage.getItem('kosamura_pending_mode') || '';
+        if (savedToken && (savedMode === 'register' || savedMode === 'reset')) {
+          token = savedToken;
+          mode = savedMode;
+        }
+      }
       const isRegistrationMode = mode === 'register';
       const isPasswordResetMode = mode === 'reset';
       if (fragmentParams.has('token') || params.has('token')) {
@@ -162,19 +182,40 @@
 
       function getNextUrl() {
         const next = params.get('next');
-        if (!next || !next.startsWith('/kosamura/')) return '../index.html';
-        const target = new URL(next, location.origin);
-        if (target.origin !== location.origin || !target.pathname.startsWith('/kosamura/')) {
+        if (!next || !next.startsWith('/') || next.startsWith('//')) return '../index.html';
+        try {
+          const target = new URL(next, location.origin);
+          if (target.origin !== location.origin) return '../index.html';
+          return target.href;
+        } catch (e) {
           return '../index.html';
         }
-        return target.href;
+      }
+
+      if (!isRegistrationMode && !isPasswordResetMode && mode !== 'forgot' &&
+          window.kosamuraAPI && window.kosamuraAPI.sessionToken) {
+        const cachedExp = Number(localStorage.getItem('kosamura_session_expires_at'));
+        if (!Number.isFinite(cachedExp) || cachedExp > Date.now()) {
+          window.kosamuraAPI.verifySession()
+            .then(res => {
+              if (res && res.profile) {
+                localStorage.setItem('kosamura_user_profile', JSON.stringify(res.profile));
+                location.replace(getNextUrl());
+              }
+            })
+            .catch(() => {});
+        }
       }
 
       function saveLogin(result) {
+        sessionStorage.removeItem('kosamura_pending_token');
+        sessionStorage.removeItem('kosamura_pending_mode');
         localStorage.setItem('kosamura_session_token', result.token);
         const expiresAt = Date.parse(result.expiresAt);
         if (Number.isFinite(expiresAt)) {
           localStorage.setItem('kosamura_session_expires_at', String(expiresAt));
+        } else {
+          localStorage.removeItem('kosamura_session_expires_at');
         }
         localStorage.setItem('kosamura_user_profile', JSON.stringify(result.profile));
         localStorage.removeItem('kosamura_admin_token');
@@ -253,6 +294,8 @@
         showStatus('更新しています…', false);
         try {
           await window.kosamuraAPI.completePasswordReset(token, password);
+          sessionStorage.removeItem('kosamura_pending_token');
+          sessionStorage.removeItem('kosamura_pending_mode');
           passwordResetForm.hidden = true;
           loginForm.hidden = false;
           requestForm.hidden = false;
@@ -269,13 +312,19 @@
 
       registerForm.addEventListener('submit', async event => {
         event.preventDefault();
+        const password = document.getElementById('registerPassword').value;
+        const confirmPassword = document.getElementById('registerPasswordConfirm').value;
+        if (password !== confirmPassword) {
+          showStatus('パスワードが一致しません。', true);
+          return;
+        }
         const button = registerForm.querySelector('button');
         button.disabled = true;
         showStatus('登録しています…', false);
         try {
           const result = await window.kosamuraAPI.completeRegistration({
             token,
-            password: document.getElementById('registerPassword').value,
+            password,
             nickname: document.getElementById('nickname').value,
             name: document.getElementById('name').value,
             grade: document.getElementById('grade').value,

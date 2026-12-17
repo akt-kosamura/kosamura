@@ -22,7 +22,7 @@
   <link rel="stylesheet" href="../assets/css/common.css" />
   <link rel="stylesheet" href="../assets/css/pages/upload.css" />
   <link rel="stylesheet" href="../assets/css/pages/surface.css" />
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css" />
 
   <style>
     /* Card label background to ensure text is always readable */
@@ -112,7 +112,7 @@
               <td>
                 <select id="year" required>
                   <option value="">出題年度を選択</option>
-                  <option>2020（R2）</option><option>2021（R3）</option><option>2022（R4）</option><option>2023（R5）</option><option>2024（R6）</option><option>2025（R7）</option><option>不明</option>
+                  <option>2020（R2）</option><option>2021（R3）</option><option>2022（R4）</option><option>2023（R5）</option><option>2024（R6）</option><option>2025（R7）</option><option>2026（R8）</option><option>不明</option>
                 </select>
               </td>
             </tr>
@@ -209,7 +209,7 @@
             <label style="display: flex; align-items: center; gap: 0.5em; font-size: 1em; position: relative;">
               <input type="checkbox" id="colorUploadCheckbox"> 画像をカラーでアップロード(非推奨)
               <span id="colorHelp" style="cursor:pointer; color:#0071e3; font-weight:bold; font-size:1.1em; user-select:none;">？</span>
-              <span id="colorHelpPopup" style="display:none; position:absolute; right:2.2em; top:50%; transform:translateY(-50%); background:#eee; color:#444; border:1px solid #bbb; border-radius:6px; padding:0.4em 0.7em; font-size:0.90em; box-shadow:0 2px 8px rgba(0,0,0,0.10); z-index:100; min-width:120px; text-align:left; white-space:normal;">カラーでのアップロードはファイルサイズが大きくなるため時間がかかります</span>
+              <span id="colorHelpPopup" style="display:none; position:absolute; right:0; top:calc(100% + 6px); background:#eee; color:#444; border:1px solid #bbb; border-radius:6px; padding:0.5em 0.75em; font-size:0.90em; box-shadow:0 2px 8px rgba(0,0,0,0.12); z-index:100; width:min(240px, 75vw); text-align:left; white-space:normal; line-height:1.45;">カラーでのアップロードはファイルサイズが大きくなるため時間がかかります</span>
             </label>
           </div>
           <!-- upload trigger -->
@@ -236,7 +236,8 @@
   </div>
   <!-- 報酬カードゲームモーダル -->
   <div id="cardGameModal" class="preview-modal" style="display:none; align-items:center; justify-content:center;">
-    <div class="preview-content" style="min-width:320px; max-width:95vw; text-align:center; padding:18px;">
+    <div class="preview-content" style="position:relative; min-width:320px; max-width:95vw; text-align:center; padding:18px;">
+      <button type="button" id="closeCardGameBtn" class="preview-close" aria-label="閉じる" title="閉じる">&times;</button>
       <h3 id="cardGameTitle">カードを選んで報酬を獲得</h3>
       <div id="cardGameStatus" style="font-size:1rem; margin-bottom:8px; min-height:28px;">獲得中の報酬: <span id="accumulatedDisplay">0時間 / 0枚</span></div>
       <div id="cardsContainer" style="display:flex; gap:12px; justify-content:center; margin:12px 0;">
@@ -314,19 +315,15 @@
       };
     }
 
-    // 未選択カードに表示するダミーの当たり報酬を生成
-    function generateDummyRewards(actualReward) {
-      const dummyFreePool = [2, 5, 24];
-      const dummyTicketPool = [3, 5, 10, 15, 20];
+    // 未選択カードに表示するダミー報酬を実際の抽選テーブルと同じ割合で生成
+    function generateDummyRewards(actualReward, rankKey) {
       const dummies = [];
       for (let i = 0; i < 2; i++) {
-        let h = dummyFreePool[Math.floor(Math.random() * dummyFreePool.length)];
-        let t = dummyTicketPool[Math.floor(Math.random() * dummyTicketPool.length)];
-        // 実際の当選と全く同じ内容にならないよう少しずらす
-        if (h === actualReward.hours && t === actualReward.tickets) {
-          h = (h === 24) ? 5 : 24;
+        const d = rollActualReward(rankKey);
+        if (d.hours === actualReward.hours && d.tickets === actualReward.tickets) {
+          d.tickets = d.tickets === 1 ? 2 : d.tickets - 1;
         }
-        dummies.push({ hours: h, tickets: t });
+        dummies.push(d);
       }
       return dummies;
     }
@@ -366,11 +363,12 @@
       const skipDoubleBtn = document.getElementById('skipDoubleBtn');
       const doubleMessage = document.getElementById('doubleMessage');
       const endEarlyBtn = document.getElementById('endEarlyBtn');
+      const closeCardGameBtn = document.getElementById('closeCardGameBtn');
 
       // 事前に今回の報酬とダミー報酬を抽選しておく（どのカードを選んでも同じ当選結果になる）
       const userRank = getCurrentUserRank();
       const predeterminedReward = rollActualReward(userRank);
-      const dummyRewards = generateDummyRewards(predeterminedReward);
+      const dummyRewards = generateDummyRewards(predeterminedReward, userRank);
 
       let accumulated = { hours: 0, tickets: 0 };
       let cardPicked = false;
@@ -589,29 +587,40 @@
               }
             } else {
               // 10回完走
-              applyRewards();
-              doubleMessage.innerHTML = `<strong>10回連続成功おめでとうございます！</strong><br>最終報酬: <strong>${accumulated.hours}時間 / ${accumulated.tickets}枚</strong> を確定しました！`;
               if (startDoubleBtn) startDoubleBtn.style.display = 'none';
               if (skipDoubleBtn) skipDoubleBtn.style.display = 'none';
-              if (endEarlyBtn) {
-                endEarlyBtn.textContent = '報酬を受け取って閉じる';
-                endEarlyBtn.style.display = '';
-              }
+              doubleMessage.innerHTML = '10回連続成功！報酬を保存しています…';
+              applyRewards().then(ok => {
+                if (ok) {
+                  doubleMessage.innerHTML = `<strong>10回連続成功おめでとうございます！</strong><br>最終報酬: <strong>${accumulated.hours}時間 / ${accumulated.tickets}枚</strong> を確定しました！`;
+                } else {
+                  doubleMessage.innerHTML = '報酬の保存に失敗しました。下のボタンから再試行してください。';
+                }
+                if (endEarlyBtn) {
+                  endEarlyBtn.textContent = ok ? '報酬を受け取って閉じる' : '保存して閉じる';
+                  endEarlyBtn.style.display = '';
+                }
+              });
             }
           } else {
             // 失敗時：獲得報酬をリセットし、保証としてチケット1枚を付与
             accumulated.hours = 0;
             accumulated.tickets = 1;
             updateAccumDisplay();
-            applyRewards();
-
-            doubleMessage.innerHTML = '失敗しました…。<br>参加保証として <strong>チケット1枚</strong> を獲得しました。';
             if (startDoubleBtn) startDoubleBtn.style.display = 'none';
             if (skipDoubleBtn) skipDoubleBtn.style.display = 'none';
-            if (endEarlyBtn) {
-              endEarlyBtn.textContent = 'チケット1枚を受け取って閉じる';
-              endEarlyBtn.style.display = '';
-            }
+            doubleMessage.innerHTML = '失敗しました…。参加保証のチケットを保存しています…';
+            applyRewards().then(ok => {
+              if (ok) {
+                doubleMessage.innerHTML = '失敗しました…。<br>参加保証として <strong>チケット1枚</strong> を獲得しました。';
+              } else {
+                doubleMessage.innerHTML = '失敗しました…。報酬の保存に失敗したため、下のボタンから再試行してください。';
+              }
+              if (endEarlyBtn) {
+                endEarlyBtn.textContent = ok ? 'チケット1枚を受け取って閉じる' : '保存して閉じる';
+                endEarlyBtn.style.display = '';
+              }
+            });
           }
         }, 360);
       }
@@ -675,6 +684,25 @@
         };
       }
 
+      if (closeCardGameBtn) {
+        closeCardGameBtn.onclick = async () => {
+          if (!cardPicked) {
+            if (!confirm('カードを選ばずに閉じますか？閉じると報酬は受け取れません。')) return;
+            modal.style.display = 'none';
+            return;
+          }
+          if (rewardsApplied) {
+            modal.style.display = 'none';
+            return;
+          }
+          if (!confirm('現在の報酬を確定して閉じますか？')) return;
+          closeCardGameBtn.disabled = true;
+          const ok = await applyRewards();
+          closeCardGameBtn.disabled = false;
+          if (ok) modal.style.display = 'none';
+        };
+      }
+
       // モーダル初期化して表示（即座に選択可能）
       modal.style.display = 'flex';
       accumulated = { hours: 0, tickets: 0 };
@@ -702,6 +730,11 @@
       if (e.key === 'Enter' || e.key === ' ') fileInput.click();
     });
     customFileBtn.tabIndex = 0;
+    function isPdfFile(file) {
+      if (!file) return false;
+      const mime = String(file.type || '').toLowerCase();
+      return mime.includes('pdf') || /\.pdf$/i.test(file.name || '');
+    }
     // ファイル選択時
     fileInput.addEventListener('change', e => {
       for (const f of e.target.files) {
@@ -709,6 +742,7 @@
           files.push(f);
         }
       }
+      fileInput.value = '';
       updateFileBtnLabel();
       renderFileList();
     });
@@ -735,7 +769,7 @@
     function updateFileBtnLabel() {
       if (files.length === 0) {
         customFileBtn.classList.remove('solid');
-        fileBtnLabel.textContent = 'ここにファイルをドラッグ＆ドロップ\nまたはクリックで選択';
+        fileBtnLabel.innerHTML = 'ここにファイルをドラッグ＆ドロップ<br>またはクリックで選択・撮影';
       } else {
         customFileBtn.classList.add('solid');
         fileBtnLabel.textContent = 'ファイルをさらに追加する';
@@ -749,7 +783,7 @@
         const handle = document.createElement('span'); handle.className = 'handle'; handle.textContent = '≡'; li.append(handle);
         const num = document.createElement('div'); num.className = 'file-number'; num.textContent = i + 1; li.append(num);
         const iconWrap = document.createElement('div'); iconWrap.className = 'file-icon';
-        if (f.type && f.type.includes('pdf')) iconWrap.innerHTML = '<svg viewBox="0 0 24 24" fill="#D32F2F" xmlns="http://www.w3.org/2000/svg"><path d="M4 2h16c1.1 0 2 .9 2 2v16c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2z"/><text x="12" y="16" text-anchor="middle" font-size="8" fill="#FFF" font-family="Arial">PDF</text></svg>';
+        if (isPdfFile(f)) iconWrap.innerHTML = '<svg viewBox="0 0 24 24" fill="#D32F2F" xmlns="http://www.w3.org/2000/svg"><path d="M4 2h16c1.1 0 2 .9 2 2v16c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2z"/><text x="12" y="16" text-anchor="middle" font-size="8" fill="#FFF" font-family="Arial">PDF</text></svg>';
         else {
           const img = document.createElement('img');
           createPreviewImage(f).then(previewSrc => {
@@ -764,7 +798,7 @@
         li.append(iconWrap);
         const nameDiv = document.createElement('div'); nameDiv.className = 'file-name'; nameDiv.textContent = f.name; li.append(nameDiv);
         const rm = document.createElement('button'); rm.className = 'remove-btn'; rm.textContent = '×';
-        rm.onclick = () => { files.splice(i, 1); updateFileBtnLabel(); renderFileList(); };
+        rm.onclick = () => { files.splice(i, 1); fileInput.value = ''; updateFileBtnLabel(); renderFileList(); };
         li.append(rm);
         fileList.append(li);
       });
@@ -802,7 +836,8 @@
             canvas.width = Math.round(img.width * scale);
             canvas.height = Math.round(img.height * scale);
             const ctx = canvas.getContext('2d');
-            
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
             const colorUploadCheckbox = document.getElementById('colorUploadCheckbox');
             if (colorUploadCheckbox && colorUploadCheckbox.checked) {
               ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
@@ -892,7 +927,10 @@
       });
 
       step2Title.addEventListener('click', (e) => {
-        e.preventDefault();
+        if (e.target && e.target.closest('#backToStep1Btn')) return;
+        if (step2Content.classList.contains('closed') && goToFilesBtn && !goToFilesBtn.disabled) {
+          goToFilesBtn.click();
+        }
       });
 
       const goToFilesBtn = document.getElementById('goToFilesBtn');
@@ -964,9 +1002,23 @@
                   <div style="display:flex;justify-content:flex-end;gap:0.6rem;"><button id="dupCancel" style="padding:0.5rem 0.8rem;border-radius:6px;border:1px solid #ccc;background:#fff;">キャンセル</button><button id="dupOk" style="padding:0.5rem 0.8rem;border-radius:6px;border:0;background:#0071e3;color:#fff;">続行</button></div>
                 </div>`;
               document.body.appendChild(overlay);
-              try { overlay.querySelector(`input[value="${userContent}"]`).checked = true; } catch(e){}
-              overlay.querySelector('#dupCancel').addEventListener('click', () => { overlay.remove(); resolve({ok:false, chosenContent:userContent}); });
+              const dupRadio = Array.from(overlay.querySelectorAll('input[name="dupContentChoice"]')).find(el => el.value === userContent);
+              if (dupRadio) dupRadio.checked = true;
+              const cancelDup = () => {
+                document.removeEventListener('keydown', onDupKeydown);
+                overlay.remove();
+                resolve({ok:false, chosenContent:userContent});
+              };
+              const onDupKeydown = (ev) => {
+                if (ev.key === 'Escape') cancelDup();
+              };
+              document.addEventListener('keydown', onDupKeydown);
+              overlay.addEventListener('click', (ev) => {
+                if (ev.target === overlay) cancelDup();
+              });
+              overlay.querySelector('#dupCancel').addEventListener('click', cancelDup);
               overlay.querySelector('#dupOk').addEventListener('click', () => {
+                document.removeEventListener('keydown', onDupKeydown);
                 const sel = overlay.querySelector('input[name="dupContentChoice"]:checked');
                 const chosen = sel ? sel.value : userContent;
                 overlay.remove();
@@ -987,15 +1039,29 @@
                 <p style="color:#444;margin:0 0 0.6rem 0;">問題または解答/解説の片方が既に登録されています。両方まとめて登録すると別レコードとして登録され、重複が発生する可能性があります。どうしますか？</p>
                 <div style="display:flex;flex-direction:column;gap:0.4rem;margin-bottom:0.6rem;">
                   <label><input type="radio" name="dupContentChoice2" value="問題＆解答/解説"> そのまま（問題＆解答/解説）を登録する</label>
-                  <label><input type="radio" name="dupContentChoice2" value="問題のみ"> 問題のみを登録する（既存の解答/解説と組み合わせる）</label>
-                  <label><input type="radio" name="dupContentChoice2" value="解答/解説のみ"> 解答/解説のみを登録する（既存の問題と組み合わせる）</label>
+                  <label><input type="radio" name="dupContentChoice2" value="問題のみ"> 問題のみを追加で登録する（別レコードとして保存）</label>
+                  <label><input type="radio" name="dupContentChoice2" value="解答/解説のみ"> 解答/解説のみを追加で登録する（別レコードとして保存）</label>
                 </div>
                 <div style="display:flex;justify-content:flex-end;gap:0.6rem;"><button id="dupCancel2" style="padding:0.5rem 0.8rem;border-radius:6px;border:1px solid #ccc;background:#fff;">キャンセル</button><button id="dupOk2" style="padding:0.5rem 0.8rem;border-radius:6px;border:0;background:#0071e3;color:#fff;">続行</button></div>
               </div>`;
             document.body.appendChild(overlay);
-            try { overlay.querySelector(`input[value="問題＆解答/解説"]`).checked = true; } catch(e){}
-            overlay.querySelector('#dupCancel2').addEventListener('click', () => { overlay.remove(); resolve({ok:false, chosenContent:userContent}); });
+            const dupRadio2 = overlay.querySelector('input[name="dupContentChoice2"][value="問題＆解答/解説"]');
+            if (dupRadio2) dupRadio2.checked = true;
+            const cancelDup2 = () => {
+              document.removeEventListener('keydown', onDupKeydown2);
+              overlay.remove();
+              resolve({ok:false, chosenContent:userContent});
+            };
+            const onDupKeydown2 = (ev) => {
+              if (ev.key === 'Escape') cancelDup2();
+            };
+            document.addEventListener('keydown', onDupKeydown2);
+            overlay.addEventListener('click', (ev) => {
+              if (ev.target === overlay) cancelDup2();
+            });
+            overlay.querySelector('#dupCancel2').addEventListener('click', cancelDup2);
             overlay.querySelector('#dupOk2').addEventListener('click', () => {
+              document.removeEventListener('keydown', onDupKeydown2);
               const sel = overlay.querySelector('input[name="dupContentChoice2"]:checked');
               const chosen = sel ? sel.value : userContent;
               overlay.remove();
@@ -1117,6 +1183,7 @@
         window.isUploading = true;
         message.style.display = 'none';
         if (!files.length) {
+          window.isUploading = false;
           btn.disabled = false;
           btn.classList.remove('loading');
           btn.textContent = 'アップロード';
@@ -1126,6 +1193,9 @@
           message.style.color = '#c00';
           message.style.border = '1px solid #e57373';
           return;
+        }
+        if (!window.history.state || !window.history.state.uploading) {
+          window.history.pushState({ uploading: true }, '', window.location.href);
         }
         try {
           const { PDFDocument } = PDFLib;
@@ -1137,20 +1207,30 @@
           for (let i = 0; i < files.length; i++) {
             const f = files[i];
             btn.textContent = `結合処理中...（${i + 1}/${files.length}ページ完了）`;
-            if (f.type === 'application/pdf') {
+            if (isPdfFile(f)) {
               const buf = await f.arrayBuffer(), donor = await PDFDocument.load(buf);
               (await pdfDoc.copyPages(donor, donor.getPageIndices())).forEach(p => pdfDoc.addPage(p));
             } else {
               let imgData;
               const img = new Image();
-              img.src = URL.createObjectURL(f);
-              await new Promise(res => { img.onload = res; });
+              const objUrl = URL.createObjectURL(f);
+              try {
+                await new Promise((res, rej) => {
+                  img.onload = res;
+                  img.onerror = () => rej(new Error(`画像の読み込みに失敗しました（非対応形式または破損ファイル）: ${f.name || ''}`));
+                  img.src = objUrl;
+                });
+              } finally {
+                URL.revokeObjectURL(objUrl);
+              }
               const MAX_IMG_SIZE = 1200;
               let scale = Math.min(MAX_IMG_SIZE / img.width, MAX_IMG_SIZE / img.height, 1);
               const canvas = document.createElement('canvas');
               canvas.width = Math.round(img.width * scale);
               canvas.height = Math.round(img.height * scale);
               const ctx = canvas.getContext('2d');
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(0, 0, canvas.width, canvas.height);
               if (colorUploadCheckbox.checked) {
                 ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
                 imgData = canvas.toDataURL('image/jpeg', 0.8);
@@ -1283,6 +1363,7 @@
       continueBtn.addEventListener('click', () => {
         metaForm.reset();
         files = [];
+        fileInput.value = '';
         renderFileList();
         updateFileBtnLabel();
         
@@ -1335,7 +1416,13 @@
       const closePhotoGuideBottom = document.getElementById('closePhotoGuideBottom');
       const photoGuideAutoOpenCheckbox = document.getElementById('photoGuideAutoOpenCheckbox');
       
+      function syncPhotoGuideCheckbox() {
+        photoGuideAutoOpenCheckbox.checked = (localStorage.getItem('photoGuideAutoOpen') === 'false');
+      }
+      syncPhotoGuideCheckbox();
+
       photoGuideBtn.addEventListener('click', () => {
+        syncPhotoGuideCheckbox();
         photoGuideModal.classList.add('show');
         document.body.style.overflow = 'hidden';
       });
@@ -1407,12 +1494,10 @@
             window.isUploading = false;
             window.history.back();
           } else {
-            window.history.pushState(null, '', window.location.href);
+            window.history.pushState({ uploading: true }, '', window.location.href);
           }
         }
       });
-      
-      window.history.pushState(null, '', window.location.href);
     });
   </script>
   
@@ -1488,18 +1573,28 @@
         try {
           const params = new URLSearchParams(location.search);
           if (!params.toString()) return;
-          const grade = params.get('grade');
-          if (grade) {
-            const r = document.querySelector(`#metaForm input[name="grade"][value="${grade}"]`);
+          const setRadioByValue = (name, val) => {
+            if (!val) return;
+            const r = Array.from(document.querySelectorAll(`#metaForm input[name="${name}"]`)).find(el => el.value === val);
             if (r) r.checked = true;
-          }
+          };
+          setRadioByValue('grade', params.get('grade'));
           const year = params.get('year'); if (year) { const el = document.getElementById('year'); if (el) el.value = year; }
           const type = params.get('type'); if (type) { const el = document.getElementById('type'); if (el) el.value = type; }
           const subject = params.get('subject'); if (subject) { const el = document.getElementById('subject'); if (el) el.value = subject; }
-          const stream = params.get('stream'); if (stream) { const sr = document.querySelector(`#metaForm input[name="stream"][value="${stream}"]`); if (sr) sr.checked = true; }
-          const contentType = params.get('contentType'); if (contentType) { const cr = document.querySelector(`#metaForm input[name="contentType"][value="${contentType}"]`); if (cr) cr.checked = true; }
+          setRadioByValue('stream', params.get('stream'));
+          setRadioByValue('contentType', params.get('contentType'));
           const comment = params.get('comment'); if (comment) { const el = document.getElementById('comment'); if (el) el.value = comment; }
-          try { document.getElementById('step1Content').style.display = 'block'; const s2 = document.getElementById('step2Content'); if (s2) s2.classList.add('closed'); } catch(e){}
+          try {
+            const s1 = document.getElementById('step1Content');
+            const s1Card = document.getElementById('step1Card');
+            const s2 = document.getElementById('step2Content');
+            const s2Card = document.getElementById('step2Card');
+            if (s1) s1.classList.remove('closed');
+            if (s1Card) s1Card.classList.remove('card-closed');
+            if (s2) s2.classList.add('closed');
+            if (s2Card) s2Card.classList.add('card-closed');
+          } catch(e){}
           setTimeout(()=>{ const mf = document.getElementById('metaForm'); if (mf) mf.scrollIntoView({behavior:'smooth'}); }, 200);
         } catch (e) { console.error('prefillFromQuery error', e); }
       }

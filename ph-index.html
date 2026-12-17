@@ -22,11 +22,12 @@
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <meta name="kosamura-api-base" content="https://script.google.com/macros/s/AKfycbzS-uZ4c1OMBcCSq38G1Vx7a04BO3R7n7SLRJNVGSRS4AcjuYlDPSzTYDhMbpVebAnJ/exec">
   <title>秋高考査村 - スマホ版</title>
+  <link rel="icon" href="assets/icon.png">
   <meta name="description" content="無料・完全匿名で使える過去問共有サイトです。考査以外の問題も共有できます。情報交換のための掲示板も用意してあります。">
   <link rel="stylesheet" href="assets/css/common.css" />
   <link rel="stylesheet" href="assets/css/pages/ph-index.css" />
   <link rel="stylesheet" href="assets/css/pages/surface.css" />
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css" />
   <!-- falling-paper animation removed -->
 </head>
 <body class="mobile-home">
@@ -34,7 +35,6 @@
     <div class="header-content">
       <div class="header-title">
         <div class="site-title">秋高考査村</div>
-        <link rel="icon" href="assets/icon.png">
         <div class="site-subtitle">無料・匿名で使える過去問共有サイト</div>
       </div>
       <button class="nav-toggle" id="navToggle" aria-label="メニューを開く" aria-expanded="false" aria-controls="navMenu" aria-haspopup="true">
@@ -75,6 +75,11 @@
           </a>
         </li>
         <li class="nav-item">
+          <a href="pages/mypage.html" class="nav-link">
+            <i class="fa-solid fa-user"></i> マイページ
+          </a>
+        </li>
+        <li class="nav-item">
           <a href="https://c.kuku.lu/hmc853pz" class="nav-link" target="_blank">
             <i class="fa-solid fa-comments"></i> 匿名掲示板
           </a>
@@ -90,7 +95,7 @@
 
   <!-- 流れるお知らせバー（スマホ版） -->
   <div id="announcement-bar" class="announcement">
-    <p id="announcement-text">★大規模アップデートに合わせ、閲覧待ち時間のビデオを刷新しました。トップページからも見られるので、ご覧ください。　★後期期末考査お疲れ様でした！来年度もよろしくお願いします</p>
+    <p id="announcement-text">●大規模アップデートに合わせ、閲覧待ち時間のビデオを刷新しました。トップページからも見られるので、ご覧ください。　　●後期期末考査お疲れ様でした！来年度もよろしくお願いします</p>
   </div>
    
    <main id="main-content" class="main" style="display: none;">
@@ -103,7 +108,7 @@
       <div class="card main-card">
         <div class="card-content">
           <p class="card-description">
-            問題提供で24時間広告なし
+            問題提供でフリー時間（1〜24時間）＆チケット獲得
           </p>
           
           <!-- 新規：考査一覧 CTA（トップ、3ボタンの上） -->
@@ -156,7 +161,7 @@
           </ul>
         </div>
       </div>
-      <div class="scroll-down-indicator" id="scrollDownIndicator">
+      <div class="scroll-down-indicator" id="scrollDownIndicator" style="cursor:pointer;" role="button" tabindex="0" aria-label="下へスクロール">
         <span class="triangle">▼</span>
       </div>
     </section>
@@ -171,7 +176,7 @@
         </div>
         
         <div class="stat-card">
-          <div class="stat-number" id="totalLikes">Loading</div>
+          <div class="stat-number" id="totalLikes">-</div>
           <div class="stat-label">いいね数</div>
         </div>
         
@@ -198,20 +203,22 @@
       <div class="card-content">
         <h2 class="card-title">更新履歴</h2>
         <ul class="history-list">
-          <li class="history-item"><span class="history-date">2025年後半</span><span class="history-desc">　ゲーム報酬導入</span></li>
+          <li class="history-item"><span class="history-date">2025年後半</span><span class="history-desc">　「考査一覧」画面の追加</span></li>
+          <li class="history-item"><span class="history-date">2025年後半</span><span class="history-desc">　投稿時の自動重複チェック</span></li>
+          <li class="history-item"><span class="history-date">2025年後半</span><span class="history-desc">　ゲーム報酬導入・報酬の変更</span></li>
           <li class="history-item"><span class="history-date">2025年後半</span><span class="history-desc">　削除・編集機能</span></li>
-          <li class="history-item"><span class="history-date">2025/08/05</span><span class="history-desc">サーバー移行 新システムでの運用開始</span></li>
-          <li class="history-item"><span class="history-date">2025/06/12</span><span class="history-desc">PDF結合ロジック修正</span></li>
-          <li class="history-item"><span class="history-date">2024/07/21</span><span class="history-desc">評価システム導入</span></li>
-          <li class="history-item"><span class="history-date">2024/07/20</span><span class="history-desc">匿名掲示板オープン　詳細については、下を御覧ください。</span></li>
-          <li class="history-item"><span class="history-date">2024/06/26</span><span class="history-desc">サービス開始</span></li>
+          <li class="history-item"><span class="history-date">2025/08/05</span><span class="history-desc">　サーバー移行 新システムでの運用開始</span></li>
+          <li class="history-item"><span class="history-date">2025/06/12</span><span class="history-desc">　PDF結合ロジック修正</span></li>
+          <li class="history-item"><span class="history-date">2024/07/21</span><span class="history-desc">　評価システム導入</span></li>
+          <li class="history-item"><span class="history-date">2024/07/20</span><span class="history-desc">　匿名掲示板オープン　詳細については、下を御覧ください。</span></li>
+          <li class="history-item"><span class="history-date">2024/06/26</span><span class="history-desc">　サービス開始</span></li>
         </ul>
       </div>
     </div>
 
-    <div class="bbs card card-inview">
+    <div class="bbs card">
       <div class="card-content">
-        <h2 class="card-title">匿名匿名掲示板（外部サービス使用）</h2>
+        <h2 class="card-title">匿名掲示板（外部サービス使用）</h2>
         <div class="indent left-align">
           これら匿名掲示板では、主に次のような情報を共有することを目的として用意しました。<br>
           完全匿名ですぐに利用できます。<br><br>
@@ -306,24 +313,24 @@
               target="_blank" 
               rel="noopener noreferrer"
             >
-              <i class="fa-brands fa-twitter fa-twitter"></i>
+              <i class="fa-brands fa-twitter"></i>
               <span>ツイート</span>
             </a>
             <button class="share-btn" id="nativeShareBtn">
-              <i class="fa-solid fa-share-nodes fa-share-nodes"></i>
+              <i class="fa-solid fa-share-nodes"></i>
               <span>共有</span>
             </button>
           </div>
           
           <button class="print-btn" onclick="showPrintTemplateModal()">
-            <i class="fa-solid fa-print fa-print"></i> 印刷用テンプレート
+            <i class="fa-solid fa-print"></i> 印刷用テンプレート
           </button>
           
           <br>
           
           <div class="divider-container">
             <a href="https://forms.gle/ZWtQCvecH4eZtTEU7" class="action-btn secondary rounded" target="_blank">
-              <i class="fa-solid fa-envelope fa-envelope"></i>
+              <i class="fa-solid fa-envelope"></i>
               <span>問い合わせフォーム</span>
             </a>
           </div>
@@ -583,6 +590,7 @@
       }
     });
 
+    let copyBtnTimer = null;
     function copyButton(elementId) {
       const element = document.getElementById(elementId);
       const text = element.value || element.textContent;
@@ -591,7 +599,7 @@
         showToast('コピーしました！');
         
         const btn = document.getElementById('copyBtn');
-        const originalContent = btn.innerHTML;
+        clearTimeout(copyBtnTimer);
         btn.innerHTML = '<i class="fa-solid fa-check"></i><span>コピー完了</span>';
         btn.style.background = 'linear-gradient(135deg, #10b981, #059669)';
         btn.style.color = 'white';
@@ -602,8 +610,8 @@
           navigator.vibrate([50, 50, 50]);
         }
         
-        setTimeout(() => {
-          btn.innerHTML = originalContent;
+        copyBtnTimer = setTimeout(() => {
+          btn.innerHTML = '<i class="fa-regular fa-copy"></i><span>コピー</span>';
           btn.style.background = '';
           btn.style.color = '';
           btn.style.border = '';
@@ -689,12 +697,50 @@
        ticking = false;
      }
  
+     document.addEventListener('DOMContentLoaded', () => {
+       const indicator = document.getElementById('scrollDownIndicator');
+       if (indicator) {
+         const scrollToStats = () => {
+           const target = document.querySelector('.stats-section');
+           if (target) {
+             target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+           }
+         };
+         indicator.addEventListener('click', scrollToStats);
+         indicator.addEventListener('keydown', (e) => {
+           if (e.key === 'Enter' || e.key === ' ') {
+             e.preventDefault();
+             scrollToStats();
+           }
+         });
+       }
+     });
+
      window.addEventListener('scroll', throttle(() => {
        if (!ticking) {
          requestAnimationFrame(updateHeader);
          ticking = true;
        }
      }, 16));
+
+     document.addEventListener('DOMContentLoaded', () => {
+       const indicator = document.getElementById('scrollDownIndicator');
+       if (indicator) {
+         const scrollToStats = () => {
+           const target = document.querySelector('.stats-section');
+           if (target) {
+             target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+           }
+         };
+         indicator.addEventListener('click', scrollToStats);
+         indicator.addEventListener('keydown', (e) => {
+           if (e.key === 'Enter' || e.key === ' ') {
+             e.preventDefault();
+             scrollToStats();
+           }
+         });
+       }
+     });
 
      window.addEventListener('scroll', throttle(() => {
        const indicator = document.getElementById('scrollDownIndicator');
@@ -786,16 +832,33 @@
        }
      }
 
-    function isInFreeMode() {
-      const freeModeEnd = localStorage.getItem('freeModeEnd');
-      if (!freeModeEnd) return false;
-      return new Date().getTime() < parseInt(freeModeEnd);
+    function readRewardSnapshot() {
+      let timer = parseInt(localStorage.getItem('freeModeEnd') || '0', 10) || 0;
+      let ticket = parseInt(localStorage.getItem('viewTickets') || '0', 10) || 0;
+      try {
+        const rawProfile = localStorage.getItem('kosamura_user_profile');
+        if (rawProfile) {
+          const profile = JSON.parse(rawProfile);
+          if (profile && typeof profile === 'object') {
+            if (profile.timer !== undefined) timer = Math.max(0, Math.floor(Number(profile.timer) || 0));
+            if (profile.ticket !== undefined) ticket = Math.max(0, Math.floor(Number(profile.ticket) || 0));
+          }
+        }
+      } catch (e) {}
+      return { timer: Math.max(0, timer), ticket: Math.max(0, ticket) };
     }
-    function updateFreeModeStatus() {
+
+    function isInFreeMode() {
+      const freeModeEnd = readRewardSnapshot().timer;
+      if (!freeModeEnd) return false;
+      return new Date().getTime() < freeModeEnd;
+    }
+    window.updateFreeModeStatus = function updateFreeModeStatus() {
       const status = document.getElementById('freeModeStatus');
       if (!status) return;
-      const tickets = parseInt(localStorage.getItem('viewTickets') || '0');
-      const freeModeEndRaw = parseInt(localStorage.getItem('freeModeEnd') || '0');
+      const reward = readRewardSnapshot();
+      const tickets = reward.ticket;
+      const freeModeEndRaw = reward.timer;
       const now = new Date().getTime();
       const remaining = Math.max(0, freeModeEndRaw - now);
 
@@ -819,9 +882,15 @@
 
       status.innerHTML = `フリー ${clockHtml} <span style="margin-left:6px;">${timeText}</span> <span style="margin-left:8px;">${ticketHtml}</span>`;
       status.className = 'free-mode-status free';
-    }
-     updateFreeModeStatus();
-     setInterval(updateFreeModeStatus, 1000);
+    };
+     window.updateFreeModeStatus();
+     setInterval(window.updateFreeModeStatus, 1000);
+     window.addEventListener('kosamura:authenticated', () => {
+       if (window.kosamuraAPI && typeof window.kosamuraAPI.getRewardStatus === 'function') {
+         window.kosamuraAPI.getRewardStatus().catch(() => {});
+       }
+       window.updateFreeModeStatus();
+     });
      
      document.addEventListener('click', (e) => {
        const popup = document.getElementById('noticePopup');
@@ -832,14 +901,7 @@
     
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
-          const popup = document.getElementById('noticePopup');
-          if (popup && popup.style.display === 'flex') {
-            closeNoticePopup();
-          }
-        }
-        if (e.ctrlKey && e.key === 'r') {
-          localStorage.removeItem('hideNoticePopup');
-          // reset notice flag
+          closePrintTemplateModal();
         }
       });
     
@@ -871,9 +933,11 @@
     });
     
     // 印刷用テンプレートモーダル機能
+    let printModalCloseTimer = null;
     function showPrintTemplateModal() {
       const modal = document.getElementById('printTemplateModal');
       if (modal) {
+        clearTimeout(printModalCloseTimer);
         modal.style.display = 'flex';
         setTimeout(() => {
           modal.style.opacity = '1';
@@ -885,8 +949,9 @@
     function closePrintTemplateModal() {
       const modal = document.getElementById('printTemplateModal');
       if (modal) {
+        clearTimeout(printModalCloseTimer);
         modal.style.opacity = '0';
-        setTimeout(() => {
+        printModalCloseTimer = setTimeout(() => {
           modal.style.display = 'none';
           document.body.style.overflow = '';
         }, 200);

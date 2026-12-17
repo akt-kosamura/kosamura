@@ -21,7 +21,7 @@
   <meta name="description" content="他の利用者が投稿した問題を閲覧できます。問題アップロードで待ち時間ゼロ！">
   <link rel="stylesheet" href="../assets/css/common.css" />
   <link rel="stylesheet" href="../assets/css/pages/search.css" />
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css" />
   <!-- falling-paper animation removed from this page (moved to ph-index.html) -->
 </head>
 <body>
@@ -51,6 +51,8 @@
                     <option>2023（R5）</option>
                     <option>2024（R6）</option>
                     <option>2025（R7）</option>
+                    <option>2026（R8）</option>
+                    <option>不明</option>
               </select>
             </div>
 
@@ -174,9 +176,9 @@
             <th class="col-format">形式</th>
             <th class="col-comment">コメント</th>
             <th class="col-author">投稿者</th>
-            <th></th>
-            <th class="col-date"></th>
-            <th class="col-eval"></th>
+            <th>閲覧</th>
+            <th class="col-date">投稿時間</th>
+            <th class="col-eval">評価</th>
             <th class="col-action" style="width:44px;text-align:center">編集</th>
           </tr>
         </thead>
@@ -242,7 +244,7 @@ function showAdPopup(fileId) {
     <div class="popup-content">
       <button class="popup-close">&times;</button>
       <h2>カウントダウン後に開けます</h2>
-      <div class="countdown-text" id="countdownText">150</div>
+      <div class="countdown-text" id="countdownText">150秒</div>
       <p id="statusText">問題アップロードで待ち時間ゼロ！</p>
       <div class="ad-video">
         <video controls autoplay style="width: 100%; border-radius: 1rem; background: #000;">
@@ -258,29 +260,30 @@ function showAdPopup(fileId) {
   const statusEl    = overlay.querySelector('#statusText');
   const timer = setInterval(() => {
     countdown--;
-    countdownEl.textContent = countdown;
+    countdownEl.textContent = `${countdown}秒`;
     if (countdown <= 0) {
       clearInterval(timer);
       statusEl.textContent = '';  // ステータスは消す
 
-      // ↓ダウンロードボタン風にデザインを変更↓
-      countdownEl.textContent = 'ファイル表示';
-      countdownEl.style.cursor = 'pointer';
-      // 背景薄い青
-      countdownEl.style.backgroundColor = '#e0f5ff';
-      // 枠は濃い青
-      countdownEl.style.border = '1px solid #0071e3';
-      // 文字色は濃い青
-      countdownEl.style.color = '#005bb5';
-      // 少し丸角
-      countdownEl.style.borderRadius = '6px';
-      countdownEl.style.padding = '0.4rem 0.8rem';
+      const openBtn = document.createElement('button');
+      openBtn.type = 'button';
+      openBtn.id = 'countdownText';
+      openBtn.className = 'countdown-text';
+      openBtn.textContent = 'ファイル表示';
+      openBtn.style.cursor = 'pointer';
+      openBtn.style.backgroundColor = '#e0f5ff';
+      openBtn.style.border = '1px solid #0071e3';
+      openBtn.style.color = '#005bb5';
+      openBtn.style.borderRadius = '6px';
+      openBtn.style.padding = '0.4rem 0.8rem';
+      openBtn.style.font = 'inherit';
 
-      countdownEl.onclick = () => {
+      openBtn.onclick = () => {
         kosamuraAPI.openFileInNewTab(Number(fileId))
           .catch(error => alert(error.message));
         document.body.removeChild(overlay);
       };
+      countdownEl.replaceWith(openBtn);
     }
   }, 1000);
 
@@ -315,16 +318,17 @@ function showAdPopup(fileId) {
     tbody.addEventListener('click', handleTableClick);
   }
   
-  // 管理者パスワード入力モーダル表示
-    // action: 'edit' or 'delete'（将来的に拡張）
+  // 管理者・編集パスワード入力モーダル表示
+    // action: 'edit' or 'delete'
     async function showAdminPasswordPrompt(itemId, action = 'edit') {
   const targetButton = document.querySelector(`button.btn-edit[data-id="${itemId}"], button.btn-delete[data-id="${itemId}"]`);
   const targetRow = targetButton ? targetButton.closest('tr') : null;
   const canManage = targetRow && targetRow.dataset.canEdit === 'true';
-    // Overlay for password input
+
+  const requestPasswordModal = () => new Promise(resolve => {
     const overlay = document.createElement('div');
     overlay.className = 'popup-overlay';
-    overlay.style = 'position:fixed;left:0;top:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;z-index:3000;background:rgba(0,0,0,0.5);';
+    overlay.style = 'position:fixed;left:0;top:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;z-index:3200;background:rgba(0,0,0,0.5);';
     overlay.innerHTML = `
       <div style="background:#fff;padding:1.2rem;border-radius:10px;max-width:480px;width:94%;box-shadow:0 6px 30px rgba(0,0,0,0.25);">
         <h3 style="margin:0 0 0.6rem 0;font-size:1.05rem;">${action === 'delete' ? '投稿を削除' : '投稿を編集'}</h3>
@@ -337,43 +341,59 @@ function showAdPopup(fileId) {
       </div>
     `;
     document.body.appendChild(overlay);
-
-    // フォーカスとキーボード操作（EnterでOK、Escで閉じる）
+    const cleanup = (val) => {
+      try { overlay.remove(); } catch (e){}
+      resolve(val);
+    };
     setTimeout(() => {
       const pwInputEl = overlay.querySelector('#adminPassInput');
       if (pwInputEl) pwInputEl.focus();
       pwInputEl && pwInputEl.addEventListener('keydown', (ev) => {
-        if (ev.key === 'Enter') overlay.querySelector('#adminPassOk').click();
-        if (ev.key === 'Escape') cleanup();
+        if (ev.key === 'Enter') cleanup(pwInputEl.value || '');
+        if (ev.key === 'Escape') cleanup(null);
       });
     }, 20);
+    overlay.querySelector('#adminPassCancel').addEventListener('click', () => cleanup(null));
+    overlay.addEventListener('click', (ev) => { if (ev.target === overlay) cleanup(null); });
+    overlay.querySelector('#adminPassOk').addEventListener('click', () => {
+      cleanup(overlay.querySelector('#adminPassInput').value || '');
+    });
+  });
 
-    const cleanup = () => { try { overlay.remove(); } catch (e){} };
+  const tr = targetRow;
+  if (!tr) {
+    alert('投稿が見つかりません');
+    return;
+  }
 
-    overlay.querySelector('#adminPassCancel').addEventListener('click', () => { cleanup(); });
-    overlay.addEventListener('click', (ev) => { if (ev.target === overlay) cleanup(); });
+  let cachedPw = '';
+  if (!canManage) {
+    const entered = await requestPasswordModal();
+    if (entered === null) return;
+    cachedPw = entered;
+  }
 
-    overlay.querySelector('#adminPassOk').addEventListener('click', async () => {
-      const pw = overlay.querySelector('#adminPassInput').value || '';
-      try {
-        // find the row for this item
-        const tr = targetRow;
-        if (!tr) throw new Error('投稿が見つかりません');
-        const executeWithPostPassword = async operation => {
-          try {
-            return await operation(pw);
-          } catch (error) {
-            if (![
-              'この投稿を変更する権限がありません',
-              '編集・削除用パスワードが正しくありません'
-            ].includes(String(error && error.message || '')) || canManage) throw error;
-            await kosamuraAPI.checkAdminPassword(pw);
-            return operation(pw);
-          }
-        };
+  const executeWithPostPassword = async operation => {
+    try {
+      return await operation(cachedPw);
+    } catch (error) {
+      const msg = String(error && error.message || '');
+      if (canManage && msg === '編集・削除用パスワードが正しくありません') {
+        const entered = await requestPasswordModal();
+        if (entered === null) throw new Error('キャンセルしました');
+        cachedPw = entered;
+        return operation(cachedPw);
+      }
+      if (![
+        'この投稿を変更する権限がありません',
+        '編集・削除用パスワードが正しくありません'
+      ].includes(msg) || canManage) throw error;
+      await kosamuraAPI.checkAdminPassword(cachedPw);
+      return operation(cachedPw);
+    }
+  };
 
-        cleanup();
-
+  try {
         if (action === 'delete') {
           // confirm deletion
           if (!confirm('本当にこの投稿を削除しますか？')) return;
@@ -384,6 +404,7 @@ function showAdPopup(fileId) {
             if (tr) tr.remove();
             alert('削除しました');
           } catch (err) {
+            if (err && err.message === 'キャンセルしました') return;
             console.error('deletePost error', err);
             alert(err.message || '削除に失敗しました');
           }
@@ -401,11 +422,13 @@ function showAdPopup(fileId) {
           const curYear = tr ? (tr.querySelector('.year-cell') ? tr.querySelector('.year-cell').textContent : '') : '';
           const curType = tr ? (tr.querySelector('.type-cell') ? tr.querySelector('.type-cell').textContent : '') : '';
           const curSubject = tr ? (tr.querySelector('.subject-cell') ? tr.querySelector('.subject-cell').textContent : '') : '';
+          const curStream = tr ? (tr.querySelector('.stream-cell') ? tr.querySelector('.stream-cell').textContent : (tr.dataset.stream || '')) : '';
           const curContent = tr ? (tr.querySelector('.content-cell') ? tr.querySelector('.content-cell').textContent : '') : '';
+          const isAdminSession = Boolean(kosamuraAPI && kosamuraAPI.adminToken);
           const curLikes = tr ? (tr.querySelector('.btn-like') ? parseInt(tr.querySelector('.btn-like').textContent||'0',10) : 0) : 0;
           const curBad = tr ? (tr.querySelector('.btn-bad') ? parseInt(tr.querySelector('.btn-bad').textContent||'0',10) : 0) : 0;
           editOverlay.innerHTML = `
-            <div style="background:#fff;padding:1rem;border-radius:10px;max-width:760px;width:96%;box-shadow:0 6px 30px rgba(0,0,0,0.25);">
+            <div style="background:#fff;padding:1rem;border-radius:10px;max-width:760px;width:96%;box-shadow:0 6px 30px rgba(0,0,0,0.25);max-height:92vh;overflow-y:auto;">
               <h3 style="margin:0 0 0.6rem 0;font-size:1.05rem;">投稿を編集</h3>
               <div style="display:flex;flex-direction:column;gap:0.6rem;margin-bottom:0.6rem;">
                 <label style="font-weight:600;">学年</label>
@@ -417,7 +440,7 @@ function showAdPopup(fileId) {
                 <label style="font-weight:600;">年度</label>
                 <select id="editYear" style="padding:0.5rem;">
                   <option value="">(選択)</option>
-                  <option>2020（R2）</option><option>2021（R3）</option><option>2022（R4）</option><option>2023（R5）</option><option>2024（R6）</option><option>2025（R7）</option><option>不明</option>
+                  <option>2020（R2）</option><option>2021（R3）</option><option>2022（R4）</option><option>2023（R5）</option><option>2024（R6）</option><option>2025（R7）</option><option>2026（R8）</option><option>不明</option>
                 </select>
 
                 <label style="font-weight:600;">種類</label>
@@ -432,6 +455,12 @@ function showAdPopup(fileId) {
                   <option>現国・論国</option><option>言文・古探</option><option>数学Ⅰ・Ⅱ・Ⅲ</option><option>数学Ａ・Ｂ・Ｃ</option><option>英語コミュ</option><option>論理表現</option><option>化学・化学基礎</option><option>生物・生物基礎</option><option>物理・物理基礎</option><option>地学・地学基礎</option><option>歴史総合</option><option>地理</option><option>日本史</option><option>世界史</option><option>公共</option><option>情報</option><option>保健体育</option><option>家庭科</option><option>国語</option><option>数学</option><option>理科</option><option>英語</option><option>地歴</option><option>その他</option>
                 </select>
 
+                <label style="font-weight:600;">文理区分</label>
+                <select id="editStream" style="padding:0.5rem;">
+                  <option value="">(選択)</option>
+                  <option>区分なし</option><option>理系のみ</option><option>文系のみ</option><option>理数科のみ</option>
+                </select>
+
                 <label style="font-weight:600;">内容</label>
                 <select id="editContent" style="padding:0.5rem;">
                   <option value="">(選択)</option>
@@ -441,9 +470,9 @@ function showAdPopup(fileId) {
                 </select>
               </div>
               <label style="font-weight:600;">コメント</label>
-              <textarea id="editComment" style="width:100%;height:120px;padding:0.6rem;margin-bottom:0.6rem;font-size:1rem;">${String(currentComment).replace(/</g,'&lt;').replace(/>/g,'&gt;')}</textarea>
+              <textarea id="editComment" style="width:100%;height:120px;padding:0.6rem;margin-bottom:0.6rem;font-size:1rem;">${escapeHtml(currentComment)}</textarea>
               <div style="display:flex;gap:0.6rem;align-items:center;justify-content:flex-end;">
-                <label style="display:flex;align-items:center;gap:0.4rem;margin-right:auto;">
+                <label id="editResetEvalWrap" style="display:${isAdminSession ? 'flex' : 'none'};align-items:center;gap:0.4rem;margin-right:auto;">
                   <input type="checkbox" id="editResetEval"> 評価をリセット
                 </label>
                 <button id="editCancel" style="padding:0.5rem 0.8rem;border-radius:6px;border:1px solid #ccc;background:#fff;">キャンセル</button>
@@ -475,7 +504,7 @@ function showAdPopup(fileId) {
           // Track unsaved changes inside this edit form. Do not close on outside click.
           window._hasUnsavedSearchEdit = false;
           const markUnsaved = () => { window._hasUnsavedSearchEdit = true; };
-          ['#editGrade','#editYear','#editType','#editSubject','#editContent','#editComment','#editResetEval'].forEach(sel => {
+          ['#editGrade','#editYear','#editType','#editSubject','#editStream','#editContent','#editComment','#editResetEval'].forEach(sel => {
             try {
               const el = editOverlay.querySelector(sel);
               if (!el) return;
@@ -491,13 +520,15 @@ function showAdPopup(fileId) {
               const sYear = editOverlay.querySelector('#editYear'); if (sYear) sYear.value = curYear || '';
               const sType = editOverlay.querySelector('#editType'); if (sType) sType.value = curType || '';
               const sSubject = editOverlay.querySelector('#editSubject'); if (sSubject) sSubject.value = curSubject || '';
+              const sStream = editOverlay.querySelector('#editStream'); if (sStream) sStream.value = curStream || '';
               const sContent = editOverlay.querySelector('#editContent'); if (sContent) sContent.value = curContent || '';
-              const commentEl = editOverlay.querySelector('#editComment'); if (commentEl) commentEl.focus();
+              const commentEl = editOverlay.querySelector('#editComment'); if (commentEl) { commentEl.value = currentComment; commentEl.focus(); }
             } catch(e){/* ignore */}
-            // キーボード操作：Enterで確定（ただしコメントの textarea 内は除外）、Escで閉じる
+            // キーボード操作：Escで閉じる（Enterでの誤送信はセレクト・ボタン・textareaでは無効）
             editOverlay.addEventListener('keydown', (ev) => {
               if (ev.key === 'Escape') removeEditOverlay();
-              if (ev.key === 'Enter' && document.activeElement && document.activeElement.tagName !== 'TEXTAREA') {
+              const activeTag = document.activeElement ? document.activeElement.tagName : '';
+              if (ev.key === 'Enter' && activeTag && !['TEXTAREA', 'SELECT', 'BUTTON', 'A'].includes(activeTag)) {
                 ev.preventDefault();
                 editOverlay.querySelector('#editSave').click();
               }
@@ -510,9 +541,10 @@ function showAdPopup(fileId) {
             const newYear = editOverlay.querySelector('#editYear').value || '';
             const newType = editOverlay.querySelector('#editType').value || '';
             const newSubject = editOverlay.querySelector('#editSubject').value || '';
+            const newStream = editOverlay.querySelector('#editStream').value || '';
             const newContent = editOverlay.querySelector('#editContent').value || '';
             const newComment = editOverlay.querySelector('#editComment').value || '';
-            const resetEvalChecked = !!editOverlay.querySelector('#editResetEval').checked;
+            const resetEvalChecked = isAdminSession && !!editOverlay.querySelector('#editResetEval').checked;
             const likeBtn = tr ? tr.querySelector('.btn-like') : null;
             const badBtn = tr ? tr.querySelector('.btn-bad') : null;
             let likes = likeBtn ? parseInt(likeBtn.textContent||'0',10) : 0;
@@ -525,7 +557,7 @@ function showAdPopup(fileId) {
                 year: newYear,
                 type: newType,
                 subject: newSubject,
-                stream: tr ? tr.dataset.stream : '',
+                stream: newStream,
                 contentType: newContent,
                 format: tr ? (tr.querySelector('.format-cell') ? tr.querySelector('.format-cell').textContent : '') : '',
                 comment: newComment,
@@ -535,30 +567,40 @@ function showAdPopup(fileId) {
               await executeWithPostPassword(password =>
                 kosamuraAPI.updatePost(postData, password)
               );
-              // update DOM
+              // update DOM and dataset
               if (tr) {
+                tr.dataset.grade = newGrade;
+                tr.dataset.year = newYear;
+                tr.dataset.type = newType;
+                tr.dataset.subject = newSubject;
+                tr.dataset.stream = newStream;
+                tr.dataset.contentType = newContent;
                 if (tr.querySelector('.grade-cell')) tr.querySelector('.grade-cell').textContent = newGrade;
                 if (tr.querySelector('.year-cell')) tr.querySelector('.year-cell').textContent = newYear;
                 if (tr.querySelector('.type-cell')) tr.querySelector('.type-cell').textContent = newType;
                 if (tr.querySelector('.subject-cell')) tr.querySelector('.subject-cell').textContent = newSubject;
+                if (tr.querySelector('.stream-cell')) tr.querySelector('.stream-cell').textContent = newStream;
                 if (tr.querySelector('.content-cell')) tr.querySelector('.content-cell').textContent = newContent;
                 // update likes/bad if they were reset or changed
                 const likeBtn = tr.querySelector('.btn-like');
                 const badBtn = tr.querySelector('.btn-bad');
-                if (likeBtn) { likeBtn.textContent = String(likes); if (likes === 0) likeBtn.classList.remove('active'); }
-                if (badBtn) { badBtn.textContent = String(bad); if (bad === 0) badBtn.classList.remove('active'); }
+                if (resetEvalChecked && likeBtn) { likeBtn.textContent = String(likes); if (likes === 0) likeBtn.classList.remove('active'); }
+                if (resetEvalChecked && badBtn) { badBtn.textContent = String(bad); if (bad === 0) badBtn.classList.remove('active'); }
                 const td = tr.querySelector('.comment-cell');
                 if (td) {
                   td.dataset.comment = String(newComment);
                   const box = td.querySelector('.comment-text');
                   if (box) box.textContent = td.dataset.comment;
                 }
+                applyFilters();
+                applySort();
+                applyColumns();
               }
               alert('更新しました');
               removeEditOverlay();
             } catch (err) {
               console.error('updatePost error', err);
-              alert('更新に失敗しました');
+              alert(err && err.message ? err.message : '更新に失敗しました');
             }
           });
         }
@@ -566,7 +608,6 @@ function showAdPopup(fileId) {
         console.error('checkAdminPassword error', err);
         alert('認証に失敗しました。');
       }
-    });
   }
 
   // テーブル全体のクリックイベントハンドラー
@@ -621,44 +662,84 @@ function showAdPopup(fileId) {
       }
     }
     
-    // いいねボタンの処理
-    if (target.classList.contains('btn-like')) {
-      const id = target.dataset.id, prev = localStorage.getItem('vote_' + id), tr = target.closest('tr');
-      const badBtn = tr.querySelector('.btn-bad');
-      let count = parseInt(target.textContent.replace(/\D/g,''),10);
-      
-      if (prev==='good') {
-        target.classList.remove('active'); localStorage.removeItem('vote_' + id); kosamuraAPI.unlike(Number(id));
-        target.textContent = `${--count}`;
-      } else {
-        if (prev==='bad') {
-          let bc = parseInt(badBtn.textContent.replace(/\D/g,''),10);
-          badBtn.classList.remove('active'); localStorage.removeItem('vote_' + id); kosamuraAPI.unbad(Number(id));
-          badBtn.textContent = `${--bc}`;
-        }
-        target.classList.add('active'); localStorage.setItem('vote_' + id, 'good'); kosamuraAPI.like(Number(id));
-        target.textContent = `${++count}`;
-      }
-      return;
-    }
-    
-    // バッドボタンの処理
-    if (target.classList.contains('btn-bad')) {
-      const id = target.dataset.id, prev = localStorage.getItem('vote_' + id), tr = target.closest('tr');
+    // いいねボタン / バッドボタンの処理
+    if (target.classList.contains('btn-like') || target.classList.contains('btn-bad')) {
+      const isLike = target.classList.contains('btn-like');
+      const id = target.dataset.id;
+      const tr = target.closest('tr');
+      if (!tr || tr.dataset.voteBusy === '1') return;
       const likeBtn = tr.querySelector('.btn-like');
-      let count = parseInt(target.textContent.replace(/\D/g,''),10);
-      if (prev==='bad') {
-        target.classList.remove('active'); localStorage.removeItem('vote_' + id); kosamuraAPI.unbad(Number(id));
-        target.textContent = `${--count}`;
-      } else {
-        if (prev==='good') {
-          let lc = parseInt(likeBtn.textContent.replace(/\D/g,''),10);
-          likeBtn.classList.remove('active'); localStorage.removeItem('vote_' + id); kosamuraAPI.unlike(Number(id));
-          likeBtn.textContent = `${--lc}`;
+      const badBtn = tr.querySelector('.btn-bad');
+      const prev = localStorage.getItem('vote_' + id);
+      const prevLikeText = likeBtn ? likeBtn.textContent : '0';
+      const prevBadText = badBtn ? badBtn.textContent : '0';
+      const prevLikeActive = likeBtn ? likeBtn.classList.contains('active') : false;
+      const prevBadActive = badBtn ? badBtn.classList.contains('active') : false;
+      let likeCount = parseInt(prevLikeText.replace(/\D/g, ''), 10) || 0;
+      let badCount = parseInt(prevBadText.replace(/\D/g, ''), 10) || 0;
+
+      tr.dataset.voteBusy = '1';
+      (async () => {
+        try {
+          if (isLike) {
+            if (prev === 'good') {
+              likeBtn.classList.remove('active');
+              localStorage.removeItem('vote_' + id);
+              likeBtn.textContent = String(Math.max(0, likeCount - 1));
+              const serverLikes = await kosamuraAPI.unlike(Number(id));
+              likeBtn.textContent = String(serverLikes);
+            } else {
+              if (prev === 'bad' && badBtn) {
+                badBtn.classList.remove('active');
+                localStorage.removeItem('vote_' + id);
+                badBtn.textContent = String(Math.max(0, badCount - 1));
+                const serverBad = await kosamuraAPI.unbad(Number(id));
+                badBtn.textContent = String(serverBad);
+              }
+              likeBtn.classList.add('active');
+              localStorage.setItem('vote_' + id, 'good');
+              likeBtn.textContent = String(likeCount + 1);
+              const serverLikes = await kosamuraAPI.like(Number(id));
+              likeBtn.textContent = String(serverLikes);
+            }
+          } else {
+            if (prev === 'bad') {
+              badBtn.classList.remove('active');
+              localStorage.removeItem('vote_' + id);
+              badBtn.textContent = String(Math.max(0, badCount - 1));
+              const serverBad = await kosamuraAPI.unbad(Number(id));
+              badBtn.textContent = String(serverBad);
+            } else {
+              if (prev === 'good' && likeBtn) {
+                likeBtn.classList.remove('active');
+                localStorage.removeItem('vote_' + id);
+                likeBtn.textContent = String(Math.max(0, likeCount - 1));
+                const serverLikes = await kosamuraAPI.unlike(Number(id));
+                likeBtn.textContent = String(serverLikes);
+              }
+              badBtn.classList.add('active');
+              localStorage.setItem('vote_' + id, 'bad');
+              badBtn.textContent = String(badCount + 1);
+              const serverBad = await kosamuraAPI.bad(Number(id));
+              badBtn.textContent = String(serverBad);
+            }
+          }
+        } catch (err) {
+          if (prev) localStorage.setItem('vote_' + id, prev);
+          else localStorage.removeItem('vote_' + id);
+          if (likeBtn) {
+            likeBtn.textContent = prevLikeText;
+            likeBtn.classList.toggle('active', prevLikeActive);
+          }
+          if (badBtn) {
+            badBtn.textContent = prevBadText;
+            badBtn.classList.toggle('active', prevBadActive);
+          }
+          alert(err && err.message ? err.message : '評価の更新に失敗しました');
+        } finally {
+          delete tr.dataset.voteBusy;
         }
-        target.classList.add('active'); localStorage.setItem('vote_' + id, 'bad'); kosamuraAPI.bad(Number(id));
-        target.textContent = `${++count}`;
-      }
+      })();
       return;
     }
   }
@@ -672,8 +753,10 @@ function showAdPopup(fileId) {
   function formatRelativeTime(dateStr) {
     try {
       const date = new Date(dateStr);
+      if (Number.isNaN(date.getTime())) return String(dateStr || '');
       const now = new Date();
       const diffMs = now.getTime() - date.getTime();
+      if (diffMs < 1000) return 'たった今';
       const diffSec = Math.floor(diffMs / 1000);
       const diffMin = Math.floor(diffSec / 60);
       const diffHour = Math.floor(diffMin / 60);
@@ -689,7 +772,7 @@ function showAdPopup(fileId) {
         return `${diffSec}秒前`;
       }
     } catch (error) {
-      return dateStr;
+      return String(dateStr || '');
     }
   }
 
@@ -754,7 +837,7 @@ function showAdPopup(fileId) {
       const tr = document.createElement('tr');
       // Store only non-sensitive row metadata.
       tr.dataset.id = String(item.id || '');
-      ['grade','year','type','subject','stream'].forEach(k => {
+      ['grade','year','type','subject','stream','contentType'].forEach(k => {
         tr.dataset[k] = String(item[k] || '');
       });
       tr.dataset.canEdit = String(item.canEdit === true);
@@ -771,7 +854,7 @@ function showAdPopup(fileId) {
         <td class="format-cell">${escapeHtml(item.format)}</td>
         <td class="comment-cell" data-comment="${safe}"><div class="comment-text">${safe}</div></td>
         <td class="author-cell">${escapeHtml(item.nickname || '')}</td>
-  <td class="link-cell"><a href="#" class="view-link" data-file-id="${Number(item.fileId || item.id)}">見る</a></td>
+  <td class="link-cell"><a href="javascript:void(0)" class="view-link" data-file-id="${Number(item.fileId || item.id)}">見る</a></td>
   <td class="col-date date-cell">${escapeHtml(rel)}</td>
         <td class="col-eval eval-cell">
           <button class="btn-like${vt==='good'?' active':''}" data-id="${Number(item.id)}">${Number(item.likes) || 0}</button>
@@ -839,7 +922,7 @@ function showAdPopup(fileId) {
     };
 
     document.querySelectorAll('#resultBody tr').forEach(tr => {
-      if (!tr.dataset) return;
+      if (!tr.dataset || tr.id === 'noResultsRow') return;
       const basicOk = ['grade','year','type','subject','stream']
         .every(k => !filter[k] || tr.dataset[k] === filter[k]);
       const contentOk = matchesContentType(filter.contentType || '', tr.dataset.contentType || '');
@@ -850,20 +933,16 @@ function showAdPopup(fileId) {
     
     // フィルターが適用されているかチェック
     const hasActiveFilters = Object.values(filter).some(value => value !== '');
+    const tbody = document.getElementById('resultBody');
+    const existingNoResults = document.getElementById('noResultsRow');
+    if (existingNoResults) existingNoResults.remove();
     
     // フィルターが適用されていて、表示される行がない場合
     if (hasActiveFilters && visibleCount === 0) {
-      const tbody = document.getElementById('resultBody');
       const noResultsRow = document.createElement('tr');
-  noResultsRow.innerHTML = '<td colspan="13" style="text-align:center;color:#666">一致するものはありませんでした。</td>';
+      noResultsRow.innerHTML = '<td colspan="13" style="text-align:center;color:#666">一致するものはありませんでした。</td>';
       noResultsRow.id = 'noResultsRow';
       tbody.appendChild(noResultsRow);
-    } else {
-      // 結果がある場合は「一致するものはありませんでした。」の行を削除
-      const noResultsRow = document.getElementById('noResultsRow');
-      if (noResultsRow) {
-        noResultsRow.remove();
-      }
     }
   }
 
@@ -871,7 +950,12 @@ function showAdPopup(fileId) {
   function applySort() {
     const mode = document.getElementById('sortMenu').value;
     const tb = document.getElementById('resultBody');
-    const rows = Array.from(tb.children).filter(r => r.style.display!=='none' && r.dataset.date);
+    const rows = Array.from(tb.children).filter(r => r.id !== 'noResultsRow' && r.dataset.date !== undefined);
+    const parseYearNum = (row) => {
+      const text = (row.dataset.year || (row.children[1] ? row.children[1].textContent : '') || '').trim();
+      const match = text.match(/(\d{4})/);
+      return match ? parseInt(match[1], 10) : null;
+    };
 
     rows.sort((a,b) => {
       if (mode === 'upload_desc') {
@@ -880,15 +964,19 @@ function showAdPopup(fileId) {
       if (mode === 'upload_asc') {
         return new Date(a.dataset.date) - new Date(b.dataset.date);
       }
-      if (mode === 'year_desc') {
-        return parseInt(b.children[1].textContent) - parseInt(a.children[1].textContent);
-      }
-      if (mode === 'year_asc') {
-        return parseInt(a.children[1].textContent) - parseInt(b.children[1].textContent);
+      if (mode === 'year_desc' || mode === 'year_asc') {
+        const ya = parseYearNum(a);
+        const yb = parseYearNum(b);
+        if (ya === null && yb === null) return 0;
+        if (ya === null) return 1;
+        if (yb === null) return -1;
+        return mode === 'year_desc' ? (yb - ya) : (ya - yb);
       }
       return 0;
     });
     rows.forEach(r => tb.appendChild(r));
+    const noResultsRow = document.getElementById('noResultsRow');
+    if (noResultsRow) tb.appendChild(noResultsRow);
   }
 
   // カラム表示制御（パフォーマンス改善版）
@@ -951,8 +1039,9 @@ function showAdPopup(fileId) {
         // 必要に応じて「もっと読む」リンクを追加
         const raw = td.dataset.comment || '';
         const lines = raw.split('\n').length;
-        const chars = raw.length;
-        const shouldTruncate = (commentMode==='lines3' && lines>3) || (commentMode==='compact' && (lines>1||chars>100));
+        const shouldTruncate =
+          (commentMode === 'lines3' && (lines > 3 || box.scrollHeight > box.clientHeight + 1)) ||
+          (commentMode === 'compact' && lines > 1);
         
         if (shouldTruncate && raw.trim()) {
           const more = document.createElement('a');
@@ -1007,20 +1096,31 @@ function showAdPopup(fileId) {
      applyColumns();
      fetchData();
 
-    // 横スクロール誘導（数秒）
+    // 横スクロール誘導（横スクロールが必要な幅のときのみ短時間表示、クリックで即非表示）
     const overlay = document.getElementById('scroll-hint-overlay');
     const arrow = document.getElementById('scroll-arrow');
-    let dir = 1, count = 0;
-    const anim = setInterval(() => {
-      arrow.style.transform = `translateX(${dir*32}px)`;
-      dir *= -1;
-      count++;
-      if(count > 5) {
-        clearInterval(anim);
+    const tableContainer = document.querySelector('.table-container');
+    if (overlay && arrow) {
+      const hideOverlay = () => {
         overlay.style.opacity = 0;
-        setTimeout(()=>{ overlay.style.display = 'none'; }, 600);
+        setTimeout(() => { overlay.style.display = 'none'; }, 400);
+      };
+      if (tableContainer && tableContainer.scrollWidth <= tableContainer.clientWidth) {
+        overlay.style.display = 'none';
+      } else {
+        overlay.addEventListener('click', hideOverlay, { once: true });
+        let dir = 1, count = 0;
+        const anim = setInterval(() => {
+          arrow.style.transform = `translateX(${dir * 20}px)`;
+          dir *= -1;
+          count++;
+          if (count >= 3) {
+            clearInterval(anim);
+            hideOverlay();
+          }
+        }, 350);
       }
-    }, 400);
+    }
   });
 </script>
 <script src="../assets/js/api.js"></script>

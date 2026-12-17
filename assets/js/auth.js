@@ -16,6 +16,21 @@
   ].join(';');
   document.body.appendChild(authStatus);
 
+  const slowTimer = window.setTimeout(() => {
+    if (!authStatus.isConnected) return;
+    authStatus.innerHTML = '';
+    const msg = document.createElement('div');
+    msg.textContent = 'ログイン状態の確認に時間がかかっています…';
+    msg.style.marginBottom = '12px';
+    const retryBtn = document.createElement('button');
+    retryBtn.type = 'button';
+    retryBtn.textContent = '再読み込み';
+    retryBtn.style.cssText = 'padding:8px 18px;border:none;border-radius:6px;background:#2b6cb0;color:#fff;font:600 14px/1.4 sans-serif;cursor:pointer;';
+    retryBtn.addEventListener('click', () => window.location.reload());
+    authStatus.appendChild(msg);
+    authStatus.appendChild(retryBtn);
+  }, 8000);
+
   const authScript = document.currentScript ||
     document.querySelector('script[src*="assets/js/auth.js"]');
   const authScriptUrl = authScript
@@ -38,14 +53,19 @@
 
   async function showAuthenticatedPage(profile, usedCache) {
     localStorage.setItem('kosamura_user_profile', JSON.stringify(profile));
-    localStorage.removeItem('freeModeEnd');
-    localStorage.removeItem('viewTickets');
     window.kosamuraCurrentUser = profile;
+    const rewardState = {
+      timer: profile.timer !== undefined ? profile.timer : Number(localStorage.getItem('freeModeEnd') || 0),
+      ticket: profile.ticket !== undefined ? profile.ticket : Number(localStorage.getItem('viewTickets') || 0)
+    };
+    if (window.kosamuraAPI && typeof window.kosamuraAPI._syncLocalReward === 'function') {
+      window.kosamuraAPI._syncLocalReward(rewardState);
+    } else {
+      localStorage.setItem('freeModeEnd', String(Math.max(0, Math.floor(Number(rewardState.timer) || 0))));
+      localStorage.setItem('viewTickets', String(Math.max(0, Math.floor(Number(rewardState.ticket) || 0))));
+    }
     if (typeof window.setRewardState === 'function') {
-      window.setRewardState({
-        timer: profile.timer,
-        ticket: profile.ticket
-      });
+      window.setRewardState(rewardState);
     }
     if (usedCache && window.kosamuraAPI && typeof window.kosamuraAPI.getRewardStatus === 'function') {
       window.kosamuraAPI.getRewardStatus().catch(err => {
@@ -61,6 +81,7 @@
   }
 
   function revealAuthenticatedPage(profile) {
+    window.clearTimeout(slowTimer);
     const main = document.getElementById('main-content');
     if (main) main.style.display = '';
     authStatus.remove();
@@ -101,6 +122,7 @@
   }
 
   requireLogin().catch(error => {
+    window.clearTimeout(slowTimer);
     const message = String(error && error.message || '');
     sessionStorage.setItem(
       'kosamura_login_notice',

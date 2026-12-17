@@ -3,11 +3,12 @@
 <head>
   <meta charset="utf-8">
   <title>収蔵一覧 - 考査村</title>
+  <link rel="icon" href="../assets/icon.png">
   <meta name="kosamura-api-base" content="https://script.google.com/macros/s/AKfycbzS-uZ4c1OMBcCSq38G1Vx7a04BO3R7n7SLRJNVGSRS4AcjuYlDPSzTYDhMbpVebAnJ/exec">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="stylesheet" href="../assets/css/common.css">
   <link rel="stylesheet" href="../assets/css/pages/surface.css">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css" />
   <style>
   body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; padding-top: 64px; padding-left: 32px; padding-right: 32px; padding-bottom: 1rem; }
     h1 { text-align: center; font-size: 2rem; margin-top: 6rem; margin-bottom: 1rem; background: linear-gradient(90deg, #0071e3, #5ac8fa); background-clip: text; -webkit-background-clip: text; color: transparent; }
@@ -90,7 +91,7 @@
   <script src="../assets/js/header.js"></script>
   <h1>収蔵一覧</h1>
   <div style="margin:0 0 0.8rem 0; padding:0.6rem; background:#fff7e6; border-radius:8px; color:#333; border-left:4px solid #ffb020;">
-    選択するとメニューが出てきて閲覧・投稿できます。文系理系で分かれる科目にご注意ください。<strong style="color:#b71c1c; margin-left:6px;">理科はこの画面で扱えません。</strong>
+    選択するとメニューが出てきて閲覧・投稿できます。文系理系で分かれる科目にご注意ください。
   </div>
   <div id="controls" style="margin-bottom:0.6rem;"></div>
   <div id="container">
@@ -105,6 +106,12 @@
     (function(){
       const api = new KosamuraAPI();
       const container = document.getElementById('container');
+
+      function escapeHtml(value) {
+        return String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        })[ch]);
+      }
 
       function normalizeContentTypeLabel(s) {
         if (!s) return '';
@@ -130,16 +137,13 @@
           // collect years, grades, types, subjects
           const yearsSet = new Set();
           const gradesSet = new Set();
-          // Use fixed subject list per request (always show these columns).
-          // NOTE: 理科系の細かい科目はこの画面では扱わない（常に非表示）ため除外しています。
           const fixedSubjects = [
-            '現国・論国','言文・古探','数学Ⅰ・Ⅱ・Ⅲ','数学Ａ・Ｂ・Ｃ','英語コミュ','論理表現','歴史総合','地理','日本史','世界史','公共','情報','保健体育','家庭科','国語','数学','理科','英語','地歴','その他'
+            '現国・論国','言文・古探','数学Ⅰ・Ⅱ・Ⅲ','数学Ａ・Ｂ・Ｃ','英語コミュ','論理表現',
+            '化学・化学基礎','生物・生物基礎','物理・物理基礎','地学・地学基礎',
+            '歴史総合','地理','日本史','世界史','公共','情報','保健体育','家庭科',
+            '国語','数学','理科','英語','地歴','その他'
           ];
-          const subjectsSet = new Set(fixedSubjects);
-          const subjects = fixedSubjects.slice();
-          // remove specific columns requested by user
-          const skipSubjects = ['国語','数学','理科','英語','地歴','その他'];
-          const subjectsToRender = subjects.filter(s => !skipSubjects.includes(s));
+          const subjectsToRender = fixedSubjects.slice();
           const typesMap = {}; // year -> grade -> Set(types)
           const index = {}; // index[year][grade][type][subject] = [rows]
 
@@ -150,7 +154,6 @@
             const subject = (r.subject || '').trim();
             yearsSet.add(year);
             gradesSet.add(grade);
-            subjectsSet.add(subject);
             typesMap[year] = typesMap[year] || {};
             typesMap[year][grade] = typesMap[year][grade] || new Set();
             typesMap[year][grade].add(type);
@@ -172,48 +175,58 @@
 
           // render per year
           container.innerHTML = '';
+          const syncYearHeaderArrows = () => {
+            container.querySelectorAll('.year-block').forEach(block => {
+              const c = block.querySelector('.year-content');
+              const arrow = block.querySelector('.year-toggle-arrow');
+              if (c && arrow) {
+                arrow.textContent = c.getAttribute('data-open') === 'true' ? '▼' : '▶';
+              }
+            });
+          };
           for (const year of years) {
             const yearBlock = document.createElement('div');
             yearBlock.className = 'year-block';
-                    const header = document.createElement('div'); header.className = 'year-header';
-                    header.innerHTML = `<div><strong>${year}</strong> の収蔵状況</div><div class="muted">クリックで開閉</div>`;
+            const header = document.createElement('div'); header.className = 'year-header';
+            header.innerHTML = `<div><span class="year-toggle-arrow" style="display:inline-block;width:1.2em;">▶</span><strong>${escapeHtml(year)}</strong> の収蔵状況</div><div class="muted">クリックで開閉</div>`;
             const content = document.createElement('div'); content.className = 'year-content';
             yearBlock.appendChild(header);
             yearBlock.appendChild(content);
             container.appendChild(yearBlock);
 
-                    // toggle behavior: only one year open at a time. keep track of currently open content
-                    header.addEventListener('click', () => {
-                      const currentlyOpen = document.querySelector('.year-content[data-open="true"]');
-                      if (currentlyOpen && currentlyOpen !== content) {
-                        currentlyOpen.style.display = 'none';
-                        currentlyOpen.removeAttribute('data-open');
-                      }
-                      const isOpen = content.getAttribute('data-open') === 'true';
-                      if (isOpen) {
-                        content.style.display = 'none';
-                        content.removeAttribute('data-open');
-                      } else {
-                        content.style.display = 'block';
-                        content.setAttribute('data-open', 'true');
-                        // ensure the opened year block is scrolled into view below the fixed header
-                        try {
-                          const headerEl = document.querySelector('header');
-                          const headerH = headerEl ? headerEl.offsetHeight : 0;
-                          const blockRect = yearBlock.getBoundingClientRect();
-                          const topDelta = blockRect.top - headerH - 12;
-                          if (Math.abs(topDelta) > 2) {
-                            window.scrollBy({ top: topDelta, behavior: 'smooth' });
-                          }
-                        } catch (e) { /* ignore */ }
-                      }
-                    });
+            // toggle behavior: only one year open at a time. keep track of currently open content
+            header.addEventListener('click', () => {
+              const currentlyOpen = document.querySelector('.year-content[data-open="true"]');
+              if (currentlyOpen && currentlyOpen !== content) {
+                currentlyOpen.style.display = 'none';
+                currentlyOpen.removeAttribute('data-open');
+              }
+              const isOpen = content.getAttribute('data-open') === 'true';
+              if (isOpen) {
+                content.style.display = 'none';
+                content.removeAttribute('data-open');
+              } else {
+                content.style.display = 'block';
+                content.setAttribute('data-open', 'true');
+                try {
+                  const headerEl = document.querySelector('header');
+                  const headerH = headerEl ? headerEl.offsetHeight : 0;
+                  const blockRect = yearBlock.getBoundingClientRect();
+                  const topDelta = blockRect.top - headerH - 12;
+                  if (Math.abs(topDelta) > 2) {
+                    window.scrollBy({ top: topDelta, behavior: 'smooth' });
+                  }
+                } catch (e) { /* ignore */ }
+              }
+              syncYearHeaderArrows();
+            });
 
-                    // open the first year by default
-                    if (!document.querySelector('.year-content[data-open="true"]')) {
-                      content.style.display = 'block';
-                      content.setAttribute('data-open', 'true');
-                    }
+            // open the first year by default
+            if (!document.querySelector('.year-content[data-open="true"]')) {
+              content.style.display = 'block';
+              content.setAttribute('data-open', 'true');
+            }
+            syncYearHeaderArrows();
 
             // build table
             const table = document.createElement('table'); table.className = 'collection';
@@ -241,10 +254,8 @@
                   const cellWrap = document.createElement('div'); cellWrap.className='cell';
                   // find rows
                   const cellRows = (((index[year]||{})[grade]||{})[type]||{})[subj] || [];
-                  // determine existence of question/answer and keep metadata
-                  let hasQ=false, hasA=false;
-                  const qLinks = [], aLinks = [];
-                  let isTrueSet = false;
+                  let hasQ = false, hasA = false, hasSet = false;
+                  const setLinks = [], qLinks = [], aLinks = [];
                   for (const rr of cellRows) {
                     const n = normalizeContentTypeLabel(rr.contentType || rr[6] || '');
                     const fileId = Number(rr.fileId || rr.id);
@@ -253,84 +264,76 @@
                       id: fileId,
                       likes: Number(rr.likes || 0),
                       bad: Number(rr.bad || 0),
-                      nickname: String(rr.nickname || '')
+                      nickname: String(rr.nickname || ''),
+                      stream: String(rr.stream || ''),
+                      userVote: rr.userVote || '',
+                      source: rr
                     };
-                    if (n === '問題＆解答/解説') { hasQ = true; hasA = true; isTrueSet = true; qLinks.push(obj); aLinks.push(obj); }
-                    else if (n === '問題のみ') { hasQ = true; qLinks.push(obj); }
-                    else if (n === '解答/解説のみ') { hasA = true; aLinks.push(obj); }
-                    else {
-                      // fallback: inspect filename or comment
+                    if (n === '問題＆解答/解説') {
+                      hasQ = true; hasA = true; hasSet = true;
+                      setLinks.push(obj);
+                    } else if (n === '問題のみ') {
+                      hasQ = true;
+                      qLinks.push(obj);
+                    } else if (n === '解答/解説のみ') {
+                      hasA = true;
+                      aLinks.push(obj);
+                    } else {
                       if (/解答|解説/.test(String(rr.contentType||''))) { hasA = true; aLinks.push(obj); }
                       else { hasQ = true; qLinks.push(obj); }
                     }
                   }
 
-                  // Improve isTrueSet detection: only treat as a true "セット" when there's a combined record
-                  // and all files in this cell share the same URL (i.e. single uploaded file containing both).
-                  const uniqueFileIds = new Set();
-                  cellRows.forEach(rr => {
-                    const fileId = Number(rr.fileId || rr.id);
-                    if (fileId) uniqueFileIds.add(fileId);
-                  });
-                  if (!(uniqueFileIds.size === 1 && isTrueSet)) {
-                    // if there are multiple urls, don't mark as true set
-                    isTrueSet = false;
-                  }
-
-                  // Prepare files array used by view popup
                   const files = [];
-                  if (isTrueSet) {
-                    // find unique records representing the set
-                    const seen = new Set();
-                    for (const o of qLinks) { if (!seen.has(o.id)) { seen.add(o.id); files.push(Object.assign({}, o, { label: 'セット' })); } }
-                  } else {
-                    // push questions then answers as separate entries (may include multiple)
-                    qLinks.forEach((o)=> files.push(Object.assign({}, o, { label: '問' })));
-                    aLinks.forEach((o)=> files.push(Object.assign({}, o, { label: '答' })));
-                  }
+                  setLinks.forEach(o => files.push(Object.assign({}, o, { label: 'セット' })));
+                  qLinks.forEach(o => files.push(Object.assign({}, o, { label: '問' })));
+                  aLinks.forEach(o => files.push(Object.assign({}, o, { label: '答' })));
 
-                  // rendering: if files exist, show present icons (separate or badge) and open view popup on single click
+                  const openCellMenu = (ev) => {
+                    ev.stopPropagation();
+                    const headerEl = document.querySelector('header');
+                    const rect = td.getBoundingClientRect();
+                    const headerH = headerEl ? headerEl.offsetHeight : 0;
+                    const info = {
+                      year, grade, type, subject: subj,
+                      hasQ, hasA, hasSet,
+                      setLinks, qLinks, aLinks, files,
+                      isTrueSet: hasSet && qLinks.length === 0 && aLinks.length === 0
+                    };
+                    if (rect.top < headerH + 12) {
+                      const delta = rect.top - headerH - 12;
+                      window.scrollBy({ top: delta, behavior: 'smooth' });
+                      setTimeout(() => {
+                        const updatedRect = td.getBoundingClientRect();
+                        showMenu(updatedRect.left + updatedRect.width / 2, updatedRect.bottom + 4, info);
+                      }, 240);
+                    } else {
+                      showMenu(ev.clientX, ev.clientY, info);
+                    }
+                  };
+
                   if (files.length > 0) {
-                    if (isTrueSet) {
+                    if (hasSet) {
                       const badge = document.createElement('div'); badge.className = 'set-badge'; badge.textContent = 'セット';
                       cellWrap.appendChild(badge);
-                    } else {
-                      const qIcon = document.createElement('div'); qIcon.className = 'icon ' + (hasQ ? 'present' : 'missing'); qIcon.textContent = '問';
-                      const aIcon = document.createElement('div'); aIcon.className = 'icon ' + (hasA ? 'present' : 'missing'); aIcon.textContent = '答';
-                      cellWrap.appendChild(qIcon); cellWrap.appendChild(aIcon);
                     }
-                    td.addEventListener('click', (ev)=>{
-                      ev.stopPropagation();
-                      const header = document.querySelector('header');
-                      const rect = td.getBoundingClientRect();
-                      const headerH = header ? header.offsetHeight : 0;
-                      const info = { year, grade, type, subject: subj, hasQ: qLinks.length>0, hasA: aLinks.length>0, qLinks: qLinks, aLinks: aLinks, files: files, isTrueSet };
-                      if (rect.top < headerH + 12) {
-                        const delta = rect.top - headerH - 12;
-                        window.scrollBy({ top: delta, behavior: 'smooth' });
-                        setTimeout(()=> showMenu(ev.clientX, ev.clientY, info), 220);
+                    if (!hasSet || qLinks.length > 0 || aLinks.length > 0) {
+                      const qIcon = document.createElement('div'); qIcon.className = 'icon ' + ((hasQ || hasSet) ? 'present' : 'missing'); qIcon.textContent = '問';
+                      const aIcon = document.createElement('div'); aIcon.className = 'icon ' + ((hasA || hasSet) ? 'present' : 'missing'); aIcon.textContent = '答';
+                      if (!hasSet) {
+                        cellWrap.appendChild(qIcon);
+                        cellWrap.appendChild(aIcon);
                       } else {
-                        showMenu(ev.clientX, ev.clientY, info);
+                        if (qLinks.length > 0) cellWrap.appendChild(qIcon);
+                        if (aLinks.length > 0) cellWrap.appendChild(aIcon);
                       }
-                    });
+                    }
+                    td.addEventListener('click', openCellMenu);
                     td.appendChild(cellWrap);
                   } else {
-                    // no files: show missing icons and open menu for upload options
                     const qIcon = document.createElement('div'); qIcon.className = 'icon missing'; qIcon.textContent = '問';
                     const aIcon = document.createElement('div'); aIcon.className = 'icon missing'; aIcon.textContent = '答';
-                    td.addEventListener('click', (ev)=>{
-                      ev.stopPropagation();
-                      const header = document.querySelector('header');
-                      const rect = td.getBoundingClientRect();
-                      const headerH = header ? header.offsetHeight : 0;
-                      if (rect.top < headerH + 12) {
-                        const delta = rect.top - headerH - 12;
-                        window.scrollBy({ top: delta, behavior: 'smooth' });
-                        setTimeout(()=> showMenu(ev.clientX, ev.clientY, { year, grade, type, subject:subj, hasQ, hasA, qLinks, aLinks }), 220);
-                      } else {
-                        showMenu(ev.clientX, ev.clientY, { year, grade, type, subject:subj, hasQ, hasA, qLinks, aLinks });
-                      }
-                    });
+                    td.addEventListener('click', openCellMenu);
                     cellWrap.appendChild(qIcon); cellWrap.appendChild(aIcon); td.appendChild(cellWrap);
                   }
                   tr.appendChild(td);
@@ -381,148 +384,147 @@
           menu.appendChild(btn);
         };
 
+        const syncVoteDisplay = (btn, iconClass, count) => {
+          btn.innerHTML = `<i class="${iconClass}"></i> ${count}`;
+        };
+
+        const attachVoteHandlers = (likeBtn, badBtn, fileObj) => {
+          const id = fileObj && fileObj.id;
+          if (!id) return;
+          const voteKey = 'vote_' + id;
+          const initialVote = fileObj.userVote || localStorage.getItem(voteKey);
+          if (initialVote === 'good') likeBtn.classList.add('active');
+          if (initialVote === 'bad') badBtn.classList.add('active');
+
+          const handleVote = async (isLike, ev) => {
+            ev.stopPropagation();
+            const wrap = likeBtn.parentElement;
+            if (wrap && wrap.dataset.voteBusy === '1') return;
+            if (wrap) wrap.dataset.voteBusy = '1';
+
+            const prevVote = localStorage.getItem(voteKey);
+            const prevLikes = Number(fileObj.likes || 0);
+            const prevBad = Number(fileObj.bad || 0);
+            const prevLikeActive = likeBtn.classList.contains('active');
+            const prevBadActive = badBtn.classList.contains('active');
+
+            const applyCounts = (likesVal, badVal) => {
+              fileObj.likes = likesVal;
+              fileObj.bad = badVal;
+              if (fileObj.source) {
+                fileObj.source.likes = likesVal;
+                fileObj.source.bad = badVal;
+              }
+              syncVoteDisplay(likeBtn, 'fa-regular fa-thumbs-up', likesVal);
+              syncVoteDisplay(badBtn, 'fa-regular fa-thumbs-down', badVal);
+            };
+
+            try {
+              if (isLike) {
+                if (prevVote === 'good') {
+                  likeBtn.classList.remove('active');
+                  localStorage.removeItem(voteKey);
+                  applyCounts(Math.max(0, prevLikes - 1), prevBad);
+                  const res = await api.unlike(Number(id));
+                  const serverLikes = typeof res === 'number' && !Number.isNaN(res) ? res : Math.max(0, prevLikes - 1);
+                  applyCounts(serverLikes, prevBad);
+                } else {
+                  let currentBad = prevBad;
+                  if (prevVote === 'bad') {
+                    badBtn.classList.remove('active');
+                    localStorage.removeItem(voteKey);
+                    currentBad = Math.max(0, prevBad - 1);
+                    applyCounts(prevLikes, currentBad);
+                    const unbadRes = await api.unbad(Number(id));
+                    currentBad = typeof unbadRes === 'number' && !Number.isNaN(unbadRes) ? unbadRes : currentBad;
+                  }
+                  likeBtn.classList.add('active');
+                  localStorage.setItem(voteKey, 'good');
+                  applyCounts(prevLikes + 1, currentBad);
+                  const likeRes = await api.like(Number(id));
+                  const serverLikes = typeof likeRes === 'number' && !Number.isNaN(likeRes) ? likeRes : prevLikes + 1;
+                  applyCounts(serverLikes, currentBad);
+                }
+              } else {
+                if (prevVote === 'bad') {
+                  badBtn.classList.remove('active');
+                  localStorage.removeItem(voteKey);
+                  applyCounts(prevLikes, Math.max(0, prevBad - 1));
+                  const res = await api.unbad(Number(id));
+                  const serverBad = typeof res === 'number' && !Number.isNaN(res) ? res : Math.max(0, prevBad - 1);
+                  applyCounts(prevLikes, serverBad);
+                } else {
+                  let currentLikes = prevLikes;
+                  if (prevVote === 'good') {
+                    likeBtn.classList.remove('active');
+                    localStorage.removeItem(voteKey);
+                    currentLikes = Math.max(0, prevLikes - 1);
+                    applyCounts(currentLikes, prevBad);
+                    const unlikeRes = await api.unlike(Number(id));
+                    currentLikes = typeof unlikeRes === 'number' && !Number.isNaN(unlikeRes) ? unlikeRes : currentLikes;
+                  }
+                  badBtn.classList.add('active');
+                  localStorage.setItem(voteKey, 'bad');
+                  applyCounts(currentLikes, prevBad + 1);
+                  const badRes = await api.bad(Number(id));
+                  const serverBad = typeof badRes === 'number' && !Number.isNaN(badRes) ? badRes : prevBad + 1;
+                  applyCounts(currentLikes, serverBad);
+                }
+              }
+            } catch (e) {
+              if (prevVote) localStorage.setItem(voteKey, prevVote);
+              else localStorage.removeItem(voteKey);
+              likeBtn.classList.toggle('active', prevLikeActive);
+              badBtn.classList.toggle('active', prevBadActive);
+              applyCounts(prevLikes, prevBad);
+              console.error('vote failed', e);
+              alert('評価の送信に失敗しました。再試行してください。');
+            } finally {
+              if (wrap) delete wrap.dataset.voteBusy;
+            }
+          };
+
+          likeBtn.addEventListener('click', ev => handleVote(true, ev));
+          badBtn.addEventListener('click', ev => handleVote(false, ev));
+        };
+
         // Viewing options (use unified open-with-ad-policy so free-mode / tickets are respected)
         const addViewRow = (label, fileObj) => {
           const row = document.createElement('div');
           row.className = 'menu-row';
           const left = document.createElement('div'); left.style = 'display:flex;align-items:center;gap:8px;';
-          const btn = document.createElement('button'); btn.innerHTML = `<span style="margin-right:0.6rem;"><i class="fa-solid fa-eye"></i></span>${label}`;
+          const btn = document.createElement('button');
+          btn.innerHTML = `<span style="margin-right:0.6rem;"><i class="fa-solid fa-eye"></i></span>${escapeHtml(label)}`;
           btn.addEventListener('click', () => { if (fileObj && fileObj.id) { openWithAdPolicy(fileObj.id); closeMenu(); } });
           left.appendChild(btn);
           row.appendChild(left);
-          // rating buttons for this file (visual-only)
           if (fileObj && fileObj.id) {
             const rwrap = document.createElement('div'); rwrap.style = 'display:flex;gap:6px;align-items:center;';
             const like = document.createElement('button'); like.className = 'rating-btn btn-like'; like.dataset.id = fileObj.id; like.innerHTML = `<i class="fa-regular fa-thumbs-up"></i> ${fileObj.likes||0}`;
             const bad = document.createElement('button'); bad.className = 'rating-btn btn-bad'; bad.dataset.id = fileObj.id; bad.innerHTML = `<i class="fa-regular fa-thumbs-down"></i> ${fileObj.bad||0}`;
-            // check localStorage for existing votes and apply active class
-            const voteKey = 'vote_' + fileObj.id;
-            const existingVote = localStorage.getItem(voteKey);
-            if (existingVote === 'good') like.classList.add('active');
-            if (existingVote === 'bad') bad.classList.add('active');
-            like.addEventListener('click', (ev)=>{
-              ev.stopPropagation();
-              const id = like.dataset.id; if (!id) return;
-              const key = 'vote_' + id; const prev = localStorage.getItem(key);
-              let c = parseInt(like.textContent.replace(/[^0-9]/g,''),10) || 0;
-              if (prev === 'good') {
-                like.classList.remove('active'); localStorage.removeItem(key); c = Math.max(0, c - 1); like.innerHTML = `<i class="fa-regular fa-thumbs-up"></i> ${c}`;
-                (async ()=>{
-                  try { 
-                    const result = await api.unlike(Number(id));
-                    const newCount = parseInt(result) || c;
-                    like.innerHTML = `<i class="fa-regular fa-thumbs-up"></i> ${newCount}`;
-                  }
-                  catch(e){
-                    // rollback optimistic change
-                    like.classList.add('active'); localStorage.setItem(key, 'good'); c = c + 1; like.innerHTML = `<i class="fa-regular fa-thumbs-up"></i> ${c}`;
-                    console.error('unlike failed', e);
-                    alert('評価の送信に失敗しました。再試行してください。');
-                  }
-                })();
-              } else {
-                if (prev === 'bad') {
-                  const bc = parseInt(bad.textContent.replace(/[^0-9]/g,''),10) || 0;
-                  bad.innerHTML = `<i class="fa-regular fa-thumbs-down"></i> ${Math.max(0, bc - 1)}`;
-                  bad.classList.remove('active');
-                  localStorage.removeItem(key);
-                  (async ()=>{
-                    try { 
-                      const result = await api.unbad(Number(id));
-                      const newCount = parseInt(result) || Math.max(0, bc - 1);
-                      bad.innerHTML = `<i class="fa-regular fa-thumbs-down"></i> ${newCount}`;
-                    }
-                    catch(e){
-                      // rollback
-                      bad.classList.add('active'); localStorage.setItem(key, 'bad'); bad.innerHTML = `<i class="fa-regular fa-thumbs-down"></i> ${bc}`;
-                      console.error('unbad failed', e);
-                      alert('評価の送信に失敗しました。再試行してください。');
-                    }
-                  })();
-                }
-                localStorage.setItem(key, 'good'); like.classList.add('active'); c = c + 1; like.innerHTML = `<i class="fa-regular fa-thumbs-up"></i> ${c}`;
-                (async ()=>{
-                  try { 
-                    const result = await api.like(Number(id));
-                    const newCount = parseInt(result) || c;
-                    like.innerHTML = `<i class="fa-regular fa-thumbs-up"></i> ${newCount}`;
-                  }
-                  catch(e){
-                    // rollback
-                    like.classList.remove('active'); localStorage.removeItem(key); c = Math.max(0, c - 1); like.innerHTML = `<i class="fa-regular fa-thumbs-up"></i> ${c}`;
-                    console.error('like failed', e);
-                    alert('評価の送信に失敗しました。再試行してください。');
-                  }
-                })();
-              }
-            });
-            bad.addEventListener('click', (ev)=>{
-              ev.stopPropagation();
-              const id = bad.dataset.id; if (!id) return;
-              const key = 'vote_' + id; const prev = localStorage.getItem(key);
-              let c = parseInt(bad.textContent.replace(/[^0-9]/g,''),10) || 0;
-              if (prev === 'bad') {
-                bad.classList.remove('active'); localStorage.removeItem(key); c = Math.max(0, c - 1); bad.innerHTML = `<i class="fa-regular fa-thumbs-down"></i> ${c}`;
-                (async ()=>{
-                  try { 
-                    const result = await api.unbad(Number(id));
-                    const newCount = parseInt(result) || c;
-                    bad.innerHTML = `<i class="fa-regular fa-thumbs-down"></i> ${newCount}`;
-                  }
-                  catch(e){
-                    // rollback
-                    bad.classList.add('active'); localStorage.setItem(key, 'bad'); bad.innerHTML = `<i class="fa-regular fa-thumbs-down"></i> ${Math.max(0, c + 1)}`;
-                    console.error('unbad failed', e);
-                    alert('評価の送信に失敗しました。再試行してください。');
-                  }
-                })();
-              } else {
-                if (prev === 'good') {
-                  const lc = parseInt(like.textContent.replace(/[^0-9]/g,''),10) || 0;
-                  like.classList.remove('active');
-                  like.innerHTML = `<i class="fa-regular fa-thumbs-up"></i> ${Math.max(0, lc - 1)}`;
-                  localStorage.removeItem(key);
-                  (async ()=>{
-                    try { 
-                      const result = await api.unlike(Number(id));
-                      const newCount = parseInt(result) || Math.max(0, lc - 1);
-                      like.innerHTML = `<i class="fa-regular fa-thumbs-up"></i> ${newCount}`;
-                    }
-                    catch(e){
-                      // rollback
-                      localStorage.setItem(key, 'bad'); bad.classList.add('active'); const bc = parseInt(bad.textContent.replace(/[^0-9]/g,''),10) || 0; bad.innerHTML = `<i class="fa-regular fa-thumbs-down"></i> ${Math.max(0, bc + 1)}`;
-                      console.error('unlike failed', e);
-                      alert('評価の送信に失敗しました。再試行してください。');
-                    }
-                  })();
-                }
-                localStorage.setItem(key, 'bad'); bad.classList.add('active'); c = c + 1; bad.innerHTML = `<i class="fa-regular fa-thumbs-down"></i> ${c}`;
-                (async ()=>{
-                  try { 
-                    const result = await api.bad(Number(id));
-                    const newCount = parseInt(result) || c;
-                    bad.innerHTML = `<i class="fa-regular fa-thumbs-down"></i> ${newCount}`;
-                  }
-                  catch(e){
-                    // rollback
-                    bad.classList.remove('active'); localStorage.removeItem(key); c = Math.max(0, c - 1); bad.innerHTML = `<i class="fa-regular fa-thumbs-down"></i> ${c}`;
-                    console.error('bad failed', e);
-                    alert('評価の送信に失敗しました。再試行してください。');
-                  }
-                })();
-              }
-            });
+            attachVoteHandlers(like, bad, fileObj);
             rwrap.appendChild(like); rwrap.appendChild(bad); row.appendChild(rwrap);
           }
           menu.appendChild(row);
         };
 
-        if (info.isTrueSet) {
-          if (info.files && info.files[0]) addViewRow('セット を閲覧', info.files[0]);
-        } else {
-          if (info.hasQ) addViewRow('問 を閲覧', (info.qLinks||[])[0]);
-          if (info.hasA) addViewRow('答 を閲覧', (info.aLinks||[])[0]);
-        }
+        const formatItemLabel = (baseLabel, fileObj, index, total) => {
+          const parts = [];
+          if (total > 1) parts.push(`${baseLabel}${index + 1}`);
+          else parts.push(baseLabel);
+          if (fileObj.stream && fileObj.stream !== '区分なし') parts.push(`(${fileObj.stream})`);
+          return `${parts.join(' ')} を閲覧`;
+        };
+
+        (info.setLinks || []).forEach((f, idx, arr) => {
+          addViewRow(formatItemLabel('セット', f, idx, arr.length), f);
+        });
+        (info.qLinks || []).forEach((f, idx, arr) => {
+          addViewRow(formatItemLabel('問', f, idx, arr.length), f);
+        });
+        (info.aLinks || []).forEach((f, idx, arr) => {
+          addViewRow(formatItemLabel('答', f, idx, arr.length), f);
+        });
 
         // Upload options (show even if view options exist so both are available)
         if (!info.hasQ) addBtn('<i class="fa-solid fa-upload"></i>', '問 をアップロード', () => { openUploadWithPrefill(info, '問題のみ'); }, false);
@@ -748,7 +750,7 @@
           <div class="popup-content">
             <button class="popup-close">&times;</button>
             <h2>カウントダウン後に開けます</h2>
-            <div class="countdown-text" id="countdownText">150</div>
+            <div class="countdown-text" id="countdownText">150秒</div>
             <p id="statusText">問題アップロードで待ち時間ゼロ！</p>
             <div class="ad-video">
               <video controls autoplay style="width: 100%; border-radius: 1rem; background: #000;">
@@ -764,25 +766,30 @@
         const statusEl    = overlay.querySelector('#statusText');
         const timer = setInterval(() => {
           countdown--;
-          countdownEl.textContent = countdown;
+          countdownEl.textContent = `${countdown}秒`;
           if (countdown <= 0) {
             clearInterval(timer);
             statusEl.textContent = '';
 
-            // change appearance to a download/open style
-            countdownEl.textContent = 'ファイル表示';
-            countdownEl.style.cursor = 'pointer';
-            countdownEl.style.backgroundColor = '#e0f5ff';
-            countdownEl.style.border = '1px solid #0071e3';
-            countdownEl.style.color = '#005bb5';
-            countdownEl.style.borderRadius = '6px';
-            countdownEl.style.padding = '0.4rem 0.8rem';
+            const openBtn = document.createElement('button');
+            openBtn.type = 'button';
+            openBtn.id = 'countdownText';
+            openBtn.className = 'countdown-text';
+            openBtn.textContent = 'ファイル表示';
+            openBtn.style.cursor = 'pointer';
+            openBtn.style.backgroundColor = '#e0f5ff';
+            openBtn.style.border = '1px solid #0071e3';
+            openBtn.style.color = '#005bb5';
+            openBtn.style.borderRadius = '6px';
+            openBtn.style.padding = '0.4rem 0.8rem';
+            openBtn.style.font = 'inherit';
 
-            countdownEl.onclick = () => {
+            openBtn.onclick = () => {
               kosamuraAPI.openFileInNewTab(Number(fileId))
                 .catch(error => alert(error.message));
               document.body.removeChild(overlay);
             };
+            countdownEl.replaceWith(openBtn);
           }
         }, 1000);
 
@@ -796,6 +803,10 @@
         };
       }
       document.addEventListener('click', ()=>{ closeMenu(); });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeMenu();
+      });
+      window.addEventListener('scroll', closeMenu, { passive: true });
 
   // initial build
   build();

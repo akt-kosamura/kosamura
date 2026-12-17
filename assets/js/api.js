@@ -376,9 +376,39 @@ class KosamuraAPI {
     return res;
   }
 
+  _showPopupBlockedPrompt(fileId, options) {
+    const existing = document.getElementById('kosamura-popup-fallback');
+    if (existing) existing.remove();
+    const overlay = document.createElement('div');
+    overlay.id = 'kosamura-popup-fallback';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:10050;background:rgba(0,0,0,0.55);display:flex;align-items:center;justify-content:center;padding:16px;';
+    overlay.innerHTML = `
+      <div style="background:#fff;border-radius:10px;max-width:380px;width:100%;padding:20px;box-shadow:0 8px 24px rgba(0,0,0,0.2);text-align:center;font-family:sans-serif;">
+        <div style="font-size:16px;font-weight:bold;color:#222;margin-bottom:8px;">ポップアップがブロックされました</div>
+        <p style="font-size:14px;color:#555;margin:0 0 16px;line-height:1.5;">ブラウザの制限で新しいタブを自動で開けませんでした。下のボタンからファイルを開いてください。</p>
+        <div style="display:flex;gap:10px;justify-content:center;">
+          <button type="button" data-action="open" style="padding:10px 18px;border:none;border-radius:6px;background:#007bff;color:#fff;font-size:14px;font-weight:bold;cursor:pointer;">ファイルを開く</button>
+          <button type="button" data-action="close" style="padding:10px 16px;border:1px solid #ccc;border-radius:6px;background:#f8f9fa;color:#333;font-size:14px;cursor:pointer;">閉じる</button>
+        </div>
+      </div>`;
+    const close = () => overlay.remove();
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) close();
+    });
+    overlay.querySelector('[data-action="close"]').addEventListener('click', close);
+    overlay.querySelector('[data-action="open"]').addEventListener('click', () => {
+      close();
+      this.openFileInNewTab(fileId, options).catch(err => alert(err.message));
+    });
+    document.body.appendChild(overlay);
+  }
+
   async openFileInNewTab(fileId, options = {}) {
     const popup = window.open('about:blank', '_blank');
-    if (!popup) throw new Error('ポップアップがブロックされました');
+    if (!popup) {
+      this._showPopupBlockedPrompt(fileId, options);
+      return;
+    }
     try {
       if (popup.document) {
         popup.document.write(`<!DOCTYPE html>
@@ -432,18 +462,23 @@ class KosamuraAPI {
     }
     popup.opener = null;
     try {
-      if (options && options.consumeTicket) {
-        await this.consumeTicket();
-      }
       const token = await this.getTemporaryAccessToken(fileId);
       const result = await this.accessFileWithToken(fileId, token);
       const binary = atob(result.data);
       const bytes = new Uint8Array(binary.length);
       for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      if (options && options.consumeTicket) {
+        await this.consumeTicket();
+      }
       const blob = new Blob([bytes], { type: result.contentType || 'application/octet-stream' });
       const blobUrl = URL.createObjectURL(blob);
       popup.location.replace(blobUrl);
-      setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+      const revokeTimer = window.setInterval(() => {
+        if (popup.closed) {
+          window.clearInterval(revokeTimer);
+          URL.revokeObjectURL(blobUrl);
+        }
+      }, 5000);
     } catch (error) {
       if (popup && !popup.closed) popup.close();
       throw error;
