@@ -176,11 +176,11 @@ function uploadFileAndRecord(
       // Keep the folder's restricted inherited permissions; per-file sharing can be denied.
       file = folder.createFile(Utilities.newBlob(decoded, 'application/pdf', newFileName));
     } catch (driveError) {
-      throw new Error(
-        driveStage + 'に失敗しました。Driveへのアクセスが拒否されました。' +
-        'FOLDER_ID、GASの実行ユーザーのフォルダ編集権限、Driveの承認状態を確認してください。詳細: ' +
+      Logger.log(
+        driveStage + 'に失敗しました（FOLDER_ID / 権限確認）: ' +
         String(driveError && driveError.message || driveError)
       );
+      throw new Error('ファイルの保存に失敗しました。時間をおいて再度お試しください。');
     }
 
     try {
@@ -970,7 +970,14 @@ function requestRegistration(emailValue) {
     MailApp.sendEmail({
       to: email,
       subject: '考査村 アカウント登録リンク',
-      body: '次のリンクからアカウント登録を完了してください（15分間有効です）。\n\n' + registrationUrl
+      body: [
+        '考査村のアカウント登録リクエストを受け付けました。',
+        '以下のリンクから15分以内に登録を完了してください。',
+        '',
+        registrationUrl,
+        '',
+        '※このメールに心当たりがない場合は、リンクを開かずにこのメールを破棄してください。'
+      ].join('\n')
     });
     cache.put(rateKey, '1', REGISTRATION_REQUEST_COOLDOWN);
   } catch (error) {
@@ -1008,7 +1015,14 @@ function requestPasswordReset(emailValue) {
     MailApp.sendEmail({
       to: email,
       subject: '考査村 パスワード再設定',
-      body: '次のリンクからパスワードを再設定してください（15分間有効です）。\n\n' + resetUrl
+      body: [
+        '考査村のパスワード再設定リクエストを受け付けました。',
+        '以下のリンクから15分以内に新しいパスワードを設定してください。',
+        '',
+        resetUrl,
+        '',
+        '※このメールに心当たりがない場合は、リンクを開かずにこのメールを破棄してください。'
+      ].join('\n')
     });
   } catch (error) {
     withScriptLock(() => {
@@ -1671,7 +1685,7 @@ function doPost(e) {
       }
 
       default:
-        return jsonResponse({ error: 'Function not found' });
+        return jsonResponse({ error: '指定された処理が見つかりません' });
     }
   } catch (error) {
     const failureDetails = error && error.stack

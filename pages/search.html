@@ -913,9 +913,9 @@ function showAdPopup(fileId) {
         if (r === '問題＆解説' || r === '問題・解答' || r === '問題・解答') return true;
         return r.includes('問題') && (r.includes('解答') || r.includes('解説'));
       }
-      // user selected '解答/解説のみ' -> match rows that contain 解答 or 解説
+      // user selected '解答/解説のみ' -> exclude rows containing 問題
       if (f === '解答/解説のみ') {
-        return r.includes('解答') || r.includes('解説');
+        return r === '解答/解説のみ' || (!r.includes('問題') && (r.includes('解答') || r.includes('解説')));
       }
       // fallback: strict equality
       return r === f;

@@ -170,11 +170,7 @@
           <!-- Step1からファイル追加へ進むボタン（重複チェックを行う） -->
           <button type="button" id="goToFilesBtn" class="upload-btn" style="margin-top:1.2em; margin-right:0.6em;">ファイル追加へ</button>
         </form>
-        <div style="background:#fff7d1; color:#bfa100; font-size:0.98em; border-radius:10px; padding:1.5em 1em; margin-top:1.5em; margin-bottom:0.05em; box-shadow:0 2px 8px rgba(191,161,0,0.06); line-height:1.7;">
-          <ul style="list-style:none; margin:0; padding:0;">
-            <li style="text-indent:-1.2em; padding-left:1.2em; margin-bottom:0.3em;">・データベースを自動で参照し、同じ内容が既に収蔵されている場合には警告が表示されます。</li>
-          </ul>
-        </div>
+        <p class="desc" style="margin-top:0.8em;">※同じ内容が既に登録されている場合は確認が表示されます。</p>
       </div>
     </div>
     <div class="card" id="step2Card" style="margin-top:2.5rem;">
@@ -214,9 +210,8 @@
           </div>
           <!-- upload trigger -->
           <button type="button" id="startUploadBtn" class="upload-btn" style="margin-left:0.6em;">アップロード</button>
-          <div id="uploadInfo" style="margin-top:1em; margin-bottom:0.7em; color:#0071e3; font-size:0.98em; line-height:1.6; text-align:center;">
-            アップロードには時間がかかる場合があります。改善中です。<br>
-            アップロード後にフリーモード＆チケットの報酬を獲得できます。
+          <div id="uploadInfo" style="margin-top:0.8em; margin-bottom:0.7em; color:#555; font-size:0.92em; text-align:center;">
+            アップロード後に報酬ゲームでフリー時間・チケットを獲得できます。
           </div>
           <div id="message" class="success-msg" style="display:none;"></div>
           <div id="afterUploadBtns" style="display:none; text-align:center; margin-top:1.5em; margin-bottom:1em;">
@@ -828,7 +823,9 @@
     async function createPreviewImage(file) {
       return new Promise((resolve, reject) => {
         const img = new Image();
+        const objUrl = URL.createObjectURL(file);
         img.onload = () => {
+          URL.revokeObjectURL(objUrl);
           try {
             const MAX_IMG_SIZE = 1200;
             let scale = Math.min(MAX_IMG_SIZE / img.width, MAX_IMG_SIZE / img.height, 1);
@@ -859,8 +856,11 @@
             reject(error);
           }
         };
-        img.onerror = reject;
-        img.src = URL.createObjectURL(file);
+        img.onerror = (err) => {
+          URL.revokeObjectURL(objUrl);
+          reject(err);
+        };
+        img.src = objUrl;
       });
     }
     

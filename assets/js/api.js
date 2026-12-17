@@ -169,10 +169,7 @@ class KosamuraAPI {
     grade, year, type, subject, stream, contentType, fileFormat, comment,
     filename, base64, deviceInfo, editDeletePassword = ''
   ) {
-    const body = new FormData();
-    const fields = {
-      function: 'uploadFileAndRecord',
-      sessionToken: this.sessionToken,
+    const result = await this._post('uploadFileAndRecord', {
       grade: grade || '',
       year: year || '',
       type: type || '',
@@ -183,18 +180,9 @@ class KosamuraAPI {
       comment: comment || '',
       filename: filename || '',
       editDeletePassword: editDeletePassword == null ? '' : String(editDeletePassword),
-      deviceInfo: JSON.stringify(deviceInfo || {}),
+      deviceInfo: deviceInfo || {},
       base64: base64 || ''
-    };
-    Object.keys(fields).forEach(key => body.append(key, fields[key]));
-    const response = await fetch(this.baseURL, {
-      method: 'POST',
-      body
     });
-    const result = await response.json();
-    if (!response.ok || result.error) {
-      throw new Error(result.error || 'アップロードに失敗しました');
-    }
     const postId = Number(result.id);
     if (!Number.isSafeInteger(postId) || postId < 1) {
       throw new Error('アップロードした投稿IDを取得できませんでした');
@@ -298,16 +286,9 @@ class KosamuraAPI {
   }
 
   async accessFileWithToken(fileId, token) {
-    const body = new FormData();
-    body.append('function', 'accessFileWithToken');
-    body.append('sessionToken', this.sessionToken);
-    body.append('fileId', fileId);
-    body.append('token', token);
-    const response = await fetch(this.baseURL, { method: 'POST', body });
-    if (!response.ok) throw new Error('ファイルアクセスに失敗しました');
-    const result = await response.json();
-    if (result.error || !result.data) {
-      throw new Error(result.error || 'ファイルを取得できませんでした');
+    const result = await this._post('accessFileWithToken', { fileId, token });
+    if (!result.data) {
+      throw new Error('ファイルを取得できませんでした');
     }
     return result;
   }
@@ -379,28 +360,65 @@ class KosamuraAPI {
   _showPopupBlockedPrompt(fileId, options) {
     const existing = document.getElementById('kosamura-popup-fallback');
     if (existing) existing.remove();
+    const prevFocus = document.activeElement;
     const overlay = document.createElement('div');
     overlay.id = 'kosamura-popup-fallback';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-labelledby', 'kosamura-popup-title');
     overlay.style.cssText = 'position:fixed;inset:0;z-index:10050;background:rgba(0,0,0,0.55);display:flex;align-items:center;justify-content:center;padding:16px;';
     overlay.innerHTML = `
-      <div style="background:#fff;border-radius:10px;max-width:380px;width:100%;padding:20px;box-shadow:0 8px 24px rgba(0,0,0,0.2);text-align:center;font-family:sans-serif;">
-        <div style="font-size:16px;font-weight:bold;color:#222;margin-bottom:8px;">ポップアップがブロックされました</div>
-        <p style="font-size:14px;color:#555;margin:0 0 16px;line-height:1.5;">ブラウザの制限で新しいタブを自動で開けませんでした。下のボタンからファイルを開いてください。</p>
+      <div style="background:#fff;border-radius:10px;max-width:380px;width:100%;padding:20px;box-shadow:0 8px 24px rgba(0,0,0,0.2);text-align:center;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Hiragino Sans','Noto Sans JP',sans-serif;">
+        <div id="kosamura-popup-title" style="font-size:16px;font-weight:bold;color:#222;margin-bottom:8px;">ポップアップがブロックされました</div>
+        <p style="font-size:14px;color:#555;margin:0 0 14px;line-height:1.5;">新しいタブを自動で開けませんでした。下のボタンからファイルを開いてください。</p>
+        <p data-role="error" style="display:none;font-size:13px;color:#b42318;background:#fff5f5;border:1px solid #f1c0bc;border-radius:6px;padding:8px 10px;margin:0 0 12px;"></p>
         <div style="display:flex;gap:10px;justify-content:center;">
-          <button type="button" data-action="open" style="padding:10px 18px;border:none;border-radius:6px;background:#007bff;color:#fff;font-size:14px;font-weight:bold;cursor:pointer;">ファイルを開く</button>
+          <button type="button" data-action="open" style="padding:10px 18px;border:none;border-radius:6px;background:#1769d2;color:#fff;font-size:14px;font-weight:bold;cursor:pointer;">ファイルを開く</button>
           <button type="button" data-action="close" style="padding:10px 16px;border:1px solid #ccc;border-radius:6px;background:#f8f9fa;color:#333;font-size:14px;cursor:pointer;">閉じる</button>
         </div>
       </div>`;
-    const close = () => overlay.remove();
+    const openBtn = overlay.querySelector('[data-action="open"]');
+    const closeBtn = overlay.querySelector('[data-action="close"]');
+    const errEl = overlay.querySelector('[data-role="error"]');
+    const close = () => {
+      document.removeEventListener('keydown', onKeydown);
+      overlay.remove();
+      if (prevFocus && typeof prevFocus.focus === 'function') {
+        try { prevFocus.focus(); } catch (e) {}
+      }
+    };
+    const onKeydown = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        close();
+      } else if (e.key === 'Tab') {
+        const focusables = [openBtn, closeBtn];
+        const idx = focusables.indexOf(document.activeElement);
+        if (e.shiftKey && (idx <= 0)) {
+          e.preventDefault();
+          focusables[focusables.length - 1].focus();
+        } else if (!e.shiftKey && (idx === focusables.length - 1)) {
+          e.preventDefault();
+          focusables[0].focus();
+        }
+      }
+    };
+    document.addEventListener('keydown', onKeydown);
     overlay.addEventListener('click', (e) => {
       if (e.target === overlay) close();
     });
-    overlay.querySelector('[data-action="close"]').addEventListener('click', close);
-    overlay.querySelector('[data-action="open"]').addEventListener('click', () => {
-      close();
-      this.openFileInNewTab(fileId, options).catch(err => alert(err.message));
+    closeBtn.addEventListener('click', close);
+    openBtn.addEventListener('click', () => {
+      errEl.style.display = 'none';
+      this.openFileInNewTab(fileId, options)
+        .then(() => close())
+        .catch(err => {
+          errEl.textContent = err && err.message ? err.message : 'ファイルを開けませんでした';
+          errEl.style.display = 'block';
+        });
     });
     document.body.appendChild(overlay);
+    openBtn.focus();
   }
 
   async openFileInNewTab(fileId, options = {}) {
@@ -416,25 +434,33 @@ class KosamuraAPI {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>サーバからデータを取得中</title>
+  <title>ファイルを読み込み中 - 秋高考査村</title>
   <style>
+    :root { color-scheme: light dark; }
     body {
       margin: 0;
-      padding: 0;
+      padding: 24px;
       display: flex;
       flex-direction: column;
       justify-content: center;
       align-items: center;
       min-height: 100vh;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      box-sizing: border-box;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
       background-color: #f8f9fa;
-      color: #333;
+      color: #263445;
+      text-align: center;
+    }
+    @media (prefers-color-scheme: dark) {
+      body { background-color: #161b22; color: #e6edf3; }
+      .sub { color: #9eaab8; }
+      .spinner { border-color: #30363d; border-top-color: #58a6ff; }
     }
     .spinner {
-      width: 44px;
-      height: 44px;
+      width: 40px;
+      height: 40px;
       border: 4px solid #e0e0e0;
-      border-top: 4px solid #007bff;
+      border-top: 4px solid #1769d2;
       border-radius: 50%;
       animation: spin 0.8s linear infinite;
       margin-bottom: 16px;
@@ -445,14 +471,19 @@ class KosamuraAPI {
     }
     .message {
       font-size: 16px;
-      font-weight: bold;
-      color: #444;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .sub {
+      font-size: 13px;
+      color: #5f6c7b;
     }
   </style>
 </head>
 <body>
-  <div class="spinner"></div>
-  <div class="message">サーバからデータを取得中</div>
+  <div class="spinner" aria-hidden="true"></div>
+  <div class="message" role="status" aria-live="polite">ファイルを読み込んでいます…</div>
+  <div class="sub">データサイズによっては数秒かかる場合があります</div>
 </body>
 </html>`);
         popup.document.close();
@@ -480,7 +511,22 @@ class KosamuraAPI {
         }
       }, 5000);
     } catch (error) {
-      if (popup && !popup.closed) popup.close();
+      if (popup && !popup.closed) {
+        try {
+          if (popup.document) {
+            const msg = String(error && error.message ? error.message : 'ファイルを読み込めませんでした')
+              .replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+            popup.document.body.innerHTML = `
+              <div style="max-width:420px;padding:20px;border-radius:10px;border:1px solid #e7c3c0;background:#fffafa;color:#b42318;">
+                <div style="font-weight:700;font-size:16px;margin-bottom:8px;">読み込みに失敗しました</div>
+                <div style="font-size:14px;margin-bottom:16px;line-height:1.5;">${msg}</div>
+                <button type="button" onclick="window.close()" style="padding:8px 18px;border:none;border-radius:6px;background:#1769d2;color:#fff;font-size:14px;font-weight:600;cursor:pointer;">閉じる</button>
+              </div>`;
+            return;
+          }
+        } catch (e) {}
+        popup.close();
+      }
       throw error;
     }
   }

@@ -657,7 +657,7 @@ input[type="radio"]:focus {
   padding: 1rem;
   border-radius: 8px;
   margin-top: 1rem;
-  border-left: 4px solid #0071e3;
+  border: 1px solid #dde3ec;
   word-wrap: break-word;
   overflow-wrap: break-word;
   min-width: 0;

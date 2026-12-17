@@ -71,9 +71,10 @@
 
     <form id="passwordResetForm" hidden>
       <label for="newPassword">新しいパスワード</label>
-      <input id="newPassword" type="password" autocomplete="new-password" required>
+      <input id="newPassword" type="password" autocomplete="new-password" minlength="8" required>
+      <p class="field-hint">8文字以上で入力してください。</p>
       <label for="confirmNewPassword">新しいパスワード（確認）</label>
-      <input id="confirmNewPassword" type="password" autocomplete="new-password" required>
+      <input id="confirmNewPassword" type="password" autocomplete="new-password" minlength="8" required>
       <button type="submit">パスワードを再設定</button>
     </form>
   </main>

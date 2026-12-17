@@ -139,26 +139,26 @@
     let copyBtnResetTimer = null;
     let copyToastFadeTimer = null;
     let copyToastHideTimer = null;
+    function showShareToast(msg, duration = 1600) {
+      const toast = document.getElementById('copyToast');
+      if (!toast) return;
+      clearTimeout(copyToastFadeTimer);
+      clearTimeout(copyToastHideTimer);
+      toast.textContent = msg;
+      toast.style.display = 'block';
+      setTimeout(() => { toast.style.opacity = 1; }, 10);
+      copyToastFadeTimer = setTimeout(() => {
+        toast.style.opacity = 0;
+        copyToastHideTimer = setTimeout(() => { toast.style.display = 'none'; }, 400);
+      }, duration);
+    }
     async function copyButton(elementId) {
       const element = document.getElementById(elementId);
       const text = element ? (element.value || element.textContent) : '';
-      const toast = document.getElementById('copyToast');
       const btn = document.getElementById('copyBtn');
-      const showCopyToast = (msg) => {
-        if (!toast) return;
-        clearTimeout(copyToastFadeTimer);
-        clearTimeout(copyToastHideTimer);
-        toast.textContent = msg;
-        toast.style.display = 'block';
-        setTimeout(() => { toast.style.opacity = 1; }, 10);
-        copyToastFadeTimer = setTimeout(() => {
-          toast.style.opacity = 0;
-          copyToastHideTimer = setTimeout(() => { toast.style.display = 'none'; }, 400);
-        }, 1600);
-      };
       try {
         await navigator.clipboard.writeText(text);
-        showCopyToast('コピーしました！');
+        showShareToast('コピーしました！');
         if (btn) {
           clearTimeout(copyBtnResetTimer);
           btn.style.background = '#e0e0e0';
@@ -171,7 +171,7 @@
           }, 1400);
         }
       } catch (err) {
-        showCopyToast('コピーに失敗しました');
+        showShareToast('コピーに失敗しました');
       }
     }
   </script>
@@ -179,10 +179,7 @@
   <script>
   document.addEventListener('DOMContentLoaded', () => {
     const urlInput  = document.getElementById('siteUrl')
-    const copyBtn   = document.getElementById('copyBtn')
-    const twitterBtn= document.getElementById('twitterBtn')
     const shareBtn  = document.getElementById('nativeShareBtn')
-    const toast     = document.getElementById('copyToast')
 
     // ネイティブ共有
     shareBtn.addEventListener('click', async () => {
@@ -198,16 +195,7 @@
           console.error('共有に失敗しました', err)
         }
       } else {
-        toast.textContent = 'この端末は共有非対応です。URLをコピーして使ってください'
-        toast.style.display = 'block'
-        setTimeout(() => { toast.style.opacity = 1 }, 10)
-        setTimeout(() => {
-          toast.style.opacity = 0
-          setTimeout(() => {
-            toast.style.display = 'none'
-            toast.textContent = 'コピーしました！'
-          }, 400)
-        }, 2000)
+        showShareToast('この端末は共有非対応です。URLをコピーして使ってください', 2000)
       }
     })
   })
