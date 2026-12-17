@@ -8,29 +8,300 @@
   <link rel="stylesheet" href="../assets/css/common.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
   <style>
-    body { padding: 170px 20px 36px; background: #f4f6f9; color: #263445; }
-    main { width: min(100%, 900px); margin: 0 auto; }
-    section { margin: 18px 0; padding: 20px; border: 1px solid #e1e7ef; border-radius: 10px; background: #fff; }
-    form { display: grid; gap: 10px; }
-    label { display: grid; gap: 6px; font-weight: 600; }
-    input[type="text"], input[type="password"] { width: 100%; max-width: 420px; min-height: 42px; padding: 8px 10px; border: 1px solid #c8d2e0; border-radius: 7px; font: inherit; }
-    input[type="checkbox"] { width: auto; }
-    button { min-height: 40px; padding: 8px 14px; border: 0; border-radius: 7px; background: #1769d2; color: #fff; font: inherit; cursor: pointer; }
-    button:disabled { opacity: 0.6; cursor: wait; }
-    #status { min-height: 1.5em; white-space: pre-line; }
-    .post-list { display: grid; gap: 10px; }
-    .post-card { padding: 14px; border: 1px solid #e1e7ef; border-radius: 8px; }
-    .post-card h3 { margin: 0 0 8px; font-size: 1rem; }
-    .post-meta { color: #667085; font-size: 0.9rem; }
-    .post-actions { display: flex; gap: 8px; margin-top: 10px; }
-    .post-actions a, .post-actions button { padding: 6px 10px; }
-    .post-actions a { display: inline-flex; align-items: center; border-radius: 7px; background: #eef4fb; color: #164b87; text-decoration: none; }
-    .danger-zone { border-color: #e7b6b3; }
-    .danger-zone button { background: #b42318; }
-    .error { color: #b42318; }
+    :root {
+      --mp-bg: #f5f7fa;
+      --mp-surface: #ffffff;
+      --mp-text: #1f2937;
+      --mp-muted: #5f6c7b;
+      --mp-line: #dde3ec;
+      --mp-line-subtle: #eef2f6;
+      --mp-accent: #1769d2;
+      --mp-accent-hover: #1254aa;
+      --mp-soft-btn-bg: #eef4fb;
+      --mp-soft-btn-text: #164b87;
+      --mp-danger: #b42318;
+      --mp-danger-hover: #911b12;
+      --mp-danger-line: #e7c3c0;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 170px 20px 48px;
+      background: var(--mp-bg);
+      color: var(--mp-text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      line-height: 1.6;
+    }
+
+    main {
+      width: min(100%, 860px);
+      margin: 0 auto;
+    }
+
+    .mypage-sections {
+      display: grid;
+      gap: 20px;
+    }
+
+    section {
+      margin: 0;
+      padding: 24px;
+      border: 1px solid var(--mp-line);
+      border-radius: 10px;
+      background: var(--mp-surface);
+    }
+
+    section h2 {
+      margin: 0 0 16px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--mp-line-subtle);
+      font-size: 1.08rem;
+      font-weight: 700;
+      color: var(--mp-text);
+      text-align: left;
+    }
+
+    #status {
+      min-height: 0;
+      margin: 0 0 16px;
+      padding: 10px 14px;
+      border: 1px solid var(--mp-line);
+      border-radius: 8px;
+      background: var(--mp-surface);
+      color: var(--mp-text);
+      font-size: 0.94rem;
+      white-space: pre-line;
+    }
+
+    #status:empty {
+      display: none;
+    }
+
+    #status.error,
+    .error {
+      color: var(--mp-danger);
+    }
+
+    #status.error {
+      border-color: var(--mp-danger-line);
+      background: #fffafa;
+    }
+
+    form {
+      display: grid;
+      gap: 14px;
+    }
+
+    .field-group {
+      display: grid;
+      gap: 6px;
+    }
+
+    label {
+      font-size: 0.94rem;
+      font-weight: 600;
+      color: var(--mp-text);
+    }
+
+    input[type="text"],
+    input[type="password"] {
+      width: 100%;
+      max-width: 440px;
+      min-height: 42px;
+      padding: 8px 12px;
+      border: 1px solid #c8d2e0;
+      border-radius: 8px;
+      background: #ffffff;
+      color: var(--mp-text);
+      font: inherit;
+      font-weight: 400;
+    }
+
+    input[type="text"]:focus,
+    input[type="password"]:focus {
+      outline: 2px solid rgba(23, 105, 210, 0.22);
+      border-color: var(--mp-accent);
+    }
+
+    .checkbox-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      width: fit-content;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      margin: 0;
+      accent-color: var(--mp-accent);
+      cursor: pointer;
+    }
+
+    .form-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin-top: 4px;
+    }
+
+    button {
+      min-height: 40px;
+      padding: 8px 16px;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      background: var(--mp-accent);
+      color: #ffffff;
+      font: inherit;
+      font-size: 0.94rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button:hover:not(:disabled) {
+      background: var(--mp-accent-hover);
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
+    .post-list {
+      display: grid;
+      gap: 12px;
+      color: var(--mp-muted);
+    }
+
+    .post-card {
+      padding: 16px 18px;
+      border: 1px solid var(--mp-line);
+      border-radius: 8px;
+      background: #ffffff;
+    }
+
+    .post-card h3 {
+      margin: 0 0 6px;
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--mp-text);
+    }
+
+    .post-meta {
+      color: var(--mp-muted);
+      font-size: 0.88rem;
+    }
+
+    .post-comment {
+      margin: 10px 0 0;
+      color: var(--mp-text);
+      font-size: 0.94rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .post-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--mp-line-subtle);
+    }
+
+    .post-actions a,
+    .post-actions button {
+      min-height: 34px;
+      padding: 6px 12px;
+      font-size: 0.88rem;
+    }
+
+    .post-actions a {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid #d5e2f2;
+      border-radius: 7px;
+      background: var(--mp-soft-btn-bg);
+      color: var(--mp-soft-btn-text);
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    .post-actions a:hover {
+      background: #e2edf9;
+    }
+
+    .post-actions button.delete-post {
+      border: 1px solid var(--mp-danger-line);
+      background: #ffffff;
+      color: var(--mp-danger);
+    }
+
+    .post-actions button.delete-post:hover:not(:disabled) {
+      background: #fff5f5;
+    }
+
+    .account-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .account-row p {
+      margin: 0;
+      color: var(--mp-muted);
+      font-size: 0.92rem;
+    }
+
+    .danger-zone {
+      border-color: var(--mp-danger-line);
+    }
+
+    .danger-zone p {
+      margin: 0 0 12px;
+      color: var(--mp-muted);
+      font-size: 0.92rem;
+    }
+
+    .danger-zone button {
+      background: var(--mp-danger);
+    }
+
+    .danger-zone button:hover:not(:disabled) {
+      background: var(--mp-danger-hover);
+    }
+
     @media (max-width: 600px) {
-      body { padding: 165px 12px 24px; }
-      section { padding: 15px; }
+      body {
+        padding: 165px 12px 32px;
+      }
+
+      section {
+        padding: 18px 16px;
+      }
+
+      input[type="text"],
+      input[type="password"] {
+        max-width: none;
+      }
+
+      .account-row {
+        align-items: stretch;
+      }
+
+      .account-row button {
+        width: 100%;
+      }
     }
   </style>
 </head>
@@ -41,39 +312,197 @@
   <main id="main-content" style="display:none">
     <p id="status" role="status" aria-live="polite"></p>
 
-    <section>
-      <h2>登録情報</h2>
-      <form id="profileForm">
-        <label for="nickname">ニックネーム</label>
-        <input id="nickname" type="text" maxlength="40" required>
-        <label for="grade">学年</label>
-        <input id="grade" type="text" maxlength="40" required>
-        <label for="className">クラス</label>
-        <input id="className" type="text" maxlength="40" required>
-        <label><span><input id="showNickname" type="checkbox"> 投稿一覧にニックネームを表示する</span></label>
-        <button type="submit">登録情報を保存</button>
-      </form>
-    </section>
+    <div class="mypage-sections">
+      <section>
+        <h2>登録情報</h2>
+        <form id="profileForm">
+          <div class="field-group">
+            <label for="nickname">ニックネーム</label>
+            <input id="nickname" type="text" maxlength="40" required>
+          </div>
+          <div class="field-group">
+            <label for="grade">学年</label>
+            <input id="grade" type="text" maxlength="40" required>
+          </div>
+          <div class="field-group">
+            <label for="className">クラス</label>
+            <input id="className" type="text" maxlength="40" required>
+          </div>
+          <label class="checkbox-label" for="showNickname">
+            <input id="showNickname" type="checkbox">
+            <span>投稿一覧にニックネームを表示する</span>
+          </label>
+          <div class="form-actions">
+            <button type="submit">登録情報を保存</button>
+          </div>
+        </form>
+      </section>
 
-    <section>
-      <h2>自分の投稿（<span id="postCount">0</span>件）</h2>
-      <div id="postList" class="post-list">読み込み中…</div>
-    </section>
+      <section>
+        <h2>自分の投稿（<span id="postCount">0</span>件）</h2>
+        <div id="postList" class="post-list">読み込み中…</div>
+      </section>
 
-    <section>
-      <h2>ログアウト</h2>
-      <button id="logoutButton" type="button">ログアウト</button>
-    </section>
+      <section>
+        <h2>ログアウト</h2>
+        <div class="account-row">
+          <p>現在のセッションからログアウトします。</p>
+          <button id="logoutButton" type="button">ログアウト</button>
+        </div>
+      </section>
 
-    <section class="danger-zone">
-      <h2>アカウント削除</h2>
-      <p>削除したアカウントは復元できません。投稿データは削除されません。</p>
-      <form id="deleteAccountForm">
-        <label for="currentPassword">現在のパスワード</label>
-        <input id="currentPassword" type="password" autocomplete="current-password" required>
-        <button type="submit">アカウントを削除</button>
-      </form>
-    </section>
+      <section class="danger-zone">
+        <h2>アカウント削除</h2>
+        <p>削除したアカウントは復元できません。投稿データは削除されません。</p>
+        <form id="deleteAccountForm">
+          <div class="field-group">
+            <label for="currentPassword">現在のパスワード</label>
+            <input id="currentPassword" type="password" autocomplete="current-password" required>
+          </div>
+          <div class="form-actions">
+            <button type="submit">アカウントを削除</button>
+          </div>
+        </form>
+      </section>
+    </div>
   </main>
+
+  <script src="../assets/js/api.js"></script>
+  <script src="../assets/js/auth.js"></script>
+  <script>
+    (function () {
+      const status = document.getElementById('status');
+      const profileForm = document.getElementById('profileForm');
+      const postList = document.getElementById('postList');
+      let currentProfile = null;
+
+      function escapeHtml(value) {
+        return String(value == null ? '' : value).replace(/[&<>"']/g, character => ({
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          '"': '&quot;',
+          "'": '&#39;'
+        })[character]);
+      }
+
+      function showStatus(message, isError) {
+        status.textContent = message;
+        status.className = isError ? 'error' : '';
+      }
+
+      async function loadPage(profile) {
+        if (!profile || currentProfile) return;
+        currentProfile = profile;
+        document.getElementById('nickname').value = profile.nickname || '';
+        document.getElementById('grade').value = profile.grade || '';
+        document.getElementById('className').value = profile.className || '';
+        document.getElementById('showNickname').checked = profile.showNickname === true;
+        try {
+          const posts = await window.kosamuraAPI.getMyPosts();
+          document.getElementById('postCount').textContent = String(posts.length);
+          if (!posts.length) {
+            postList.textContent = '投稿はありません。';
+            return;
+          }
+          postList.innerHTML = posts.map(post => `
+            <article class="post-card">
+              <h3>${escapeHtml(post.grade)} / ${escapeHtml(post.year)} / ${escapeHtml(post.type)} / ${escapeHtml(post.subject)}</h3>
+              <div class="post-meta">${escapeHtml(post.contentType)} · ${escapeHtml(post.date)}</div>
+              <p class="post-comment">${escapeHtml(post.comment)}</p>
+              <div class="post-actions">
+                <a href="search.html?editId=${encodeURIComponent(post.id)}"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>編集</a>
+                <button type="button" class="delete-post" data-id="${Number(post.id)}"><i class="fa-solid fa-trash" aria-hidden="true"></i>削除</button>
+              </div>
+            </article>
+          `).join('');
+        } catch (error) {
+          postList.textContent = error.message || '投稿を取得できませんでした。';
+        }
+      }
+
+      window.addEventListener('kosamura:authenticated', event => {
+        loadPage(event.detail.profile);
+      }, { once: true });
+      if (window.kosamuraCurrentUser) loadPage(window.kosamuraCurrentUser);
+
+      profileForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        const button = profileForm.querySelector('button[type="submit"]');
+        button.disabled = true;
+        showStatus('保存しています…', false);
+        try {
+          currentProfile = await window.kosamuraAPI.updateMyProfile({
+            nickname: document.getElementById('nickname').value,
+            grade: document.getElementById('grade').value,
+            className: document.getElementById('className').value,
+            showNickname: document.getElementById('showNickname').checked
+          });
+          showStatus('登録情報を保存しました。', false);
+        } catch (error) {
+          showStatus(error.message || '登録情報を保存できませんでした。', true);
+        } finally {
+          button.disabled = false;
+        }
+      });
+
+      postList.addEventListener('click', async event => {
+        const button = event.target.closest('.delete-post');
+        if (!button) return;
+        const id = Number(button.dataset.id);
+        if (!Number.isSafeInteger(id) || id < 1 ||
+            !confirm('この投稿を削除しますか？')) return;
+        const editDeletePassword = window.prompt(
+          '投稿時に設定した編集・削除用パスワードを入力してください。未設定の場合は空欄にしてください。',
+          ''
+        );
+        if (editDeletePassword === null) return;
+        button.disabled = true;
+        try {
+          await window.kosamuraAPI.deletePost(id, editDeletePassword);
+          const posts = await window.kosamuraAPI.getMyPosts();
+          document.getElementById('postCount').textContent = String(posts.length);
+          if (!posts.length) {
+            postList.textContent = '投稿はありません。';
+          } else {
+            location.reload();
+          }
+        } catch (error) {
+          button.disabled = false;
+          showStatus(error.message || '投稿を削除できませんでした。', true);
+        }
+      });
+
+      document.getElementById('deleteAccountForm').addEventListener('submit', async event => {
+        event.preventDefault();
+        if (!confirm('アカウントを削除します。この操作は取り消せません。続行しますか？')) return;
+        const button = event.currentTarget.querySelector('button[type="submit"]');
+        button.disabled = true;
+        showStatus('アカウントを削除しています…', false);
+        try {
+          await window.kosamuraAPI.deleteMyAccount(
+            document.getElementById('currentPassword').value
+          );
+          location.replace(new URL('account.html', location.href).href);
+        } catch (error) {
+          showStatus(error.message || 'アカウントを削除できませんでした。', true);
+          button.disabled = false;
+        }
+      });
+
+      document.getElementById('logoutButton').addEventListener('click', async event => {
+        const button = event.currentTarget;
+        button.disabled = true;
+        showStatus('ログアウトしています…', false);
+        try {
+          await window.kosamuraAPI.logout();
+          location.replace(new URL('account.html', location.href).href);
+        } catch (error) {
+          showStatus(error.message || 'ログアウトできませんでした。', true);
+          button.disabled = false;
+        }
+      });
+    })();
+  </script>
 </body>
 </html>
