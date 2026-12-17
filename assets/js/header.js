@@ -3,7 +3,15 @@
   const script = document.currentScript;
   if (!header || !script) return;
 
-  const rootUrl = new URL('../../', script.src);
+  let rootUrl;
+  try {
+    rootUrl = script.src
+      ? new URL('../../', script.src)
+      : new URL('./', window.location.href);
+  } catch (e) {
+    rootUrl = new URL('./', window.location.href);
+  }
+
   const links = [
     { path: 'index.html', icon: 'fa-home', label: 'ホーム' },
     { path: 'pages/table.html', icon: 'fa-list-check', label: '考査一覧' },
@@ -82,4 +90,3 @@
   window.updateFreeModeStatus();
   window.setInterval(window.updateFreeModeStatus, 1000);
 })();
-```[cite: 16]
