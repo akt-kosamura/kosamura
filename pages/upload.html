@@ -226,25 +226,30 @@
   <div id="cardGameModal" class="preview-modal" style="display:none; align-items:center; justify-content:center;">
     <div class="preview-content" style="position:relative; min-width:320px; max-width:95vw; text-align:center; padding:18px;">
       <button type="button" id="closeCardGameBtn" class="preview-close" aria-label="閉じる" title="閉じる">&times;</button>
-      <h3 id="cardGameTitle">カードを選んで報酬を獲得</h3>
-      <div id="cardGameStatus" style="font-size:1rem; margin-bottom:8px; min-height:28px;">獲得中の報酬: <span id="accumulatedDisplay">0時間 / 0枚</span></div>
-      <div id="cardsContainer" style="display:flex; gap:12px; justify-content:center; margin:12px 0;">
-        <div class="card-slot" data-index="0" style="width:120px; height:160px; background:#223; border-radius:8px; display:flex; align-items:center; justify-content:center; color:#fff; font-weight:700; cursor:pointer;">?</div>
-        <div class="card-slot" data-index="1" style="width:120px; height:160px; background:#223; border-radius:8px; display:flex; align-items:center; justify-content:center; color:#fff; font-weight:700; cursor:pointer;">?</div>
-        <div class="card-slot" data-index="2" style="width:120px; height:160px; background:#223; border-radius:8px; display:flex; align-items:center; justify-content:center; color:#fff; font-weight:700; cursor:pointer;">?</div>
-      </div>
-      <div id="cardMessage" style="min-height:48px; margin-bottom:8px;">カードを1枚選んでください。</div>
-      <div style="display:flex; gap:0.6rem; justify-content:center;">
-        <button id="endEarlyBtn" class="upload-btn" style="background:#28a745; color:#fff; display:none;">報酬を受け取って閉じる</button>
-      </div>
-      <div id="doubleUpArea" style="margin-top:12px; display:none;">
-        <div id="doublePrompt" style="margin-bottom:4px; font-weight:bold;">ダブルアップチャレンジを行いますか？（最大10回）</div>
-        <div id="doubleSubPrompt" style="margin-bottom:8px; font-size:0.9rem; color:#ddd;">成功→獲得報酬が2倍　失敗→チケット1枚のみ獲得</div>
-        <div style="display:flex; gap:0.6rem; justify-content:center;">
-          <button id="startDoubleBtn" class="upload-btn" style="background:#ffb703; color:#111;">挑戦する</button>
-          <button id="skipDoubleBtn" class="upload-btn" style="background:#bbb; color:#111;">しない（報酬を確定）</button>
+      <h3 id="cardGameTitle">報酬ゲーム</h3>
+      <div id="cardGameStatus" style="font-size:1rem; margin-bottom:10px;">獲得: <span id="accumulatedDisplay">0時間 / 0枚</span></div>
+
+      <div id="normalGameView">
+        <div id="cardsContainer" style="display:flex; gap:12px; justify-content:center; margin:12px 0;">
+          <div class="card-slot" data-index="0" style="width:120px; height:160px; background:#223; border-radius:8px; display:flex; align-items:center; justify-content:center; color:#fff; font-weight:700; cursor:pointer;">?</div>
+          <div class="card-slot" data-index="1" style="width:120px; height:160px; background:#223; border-radius:8px; display:flex; align-items:center; justify-content:center; color:#fff; font-weight:700; cursor:pointer;">?</div>
+          <div class="card-slot" data-index="2" style="width:120px; height:160px; background:#223; border-radius:8px; display:flex; align-items:center; justify-content:center; color:#fff; font-weight:700; cursor:pointer;">?</div>
         </div>
-        <div id="doubleMessage" style="margin-top:8px; min-height:36px;"></div>
+        <div id="cardMessage" style="min-height:36px; margin-bottom:8px;">カードを1枚選択</div>
+        <div id="normalChoiceActions" style="display:none; gap:0.6rem; justify-content:center; margin-top:8px;">
+          <button type="button" id="enterDoubleBtn" class="upload-btn" style="background:#ffb703; color:#111; margin:0; width:auto; padding:10px 20px;">ダブルアップ</button>
+          <button type="button" id="acceptNormalBtn" class="upload-btn" style="background:#28a745; color:#fff; margin:0; width:auto; padding:10px 20px;">受け取る</button>
+        </div>
+      </div>
+
+      <div id="doubleUpView" style="display:none;">
+        <div id="doubleMessage" style="min-height:36px; margin-bottom:10px; font-size:0.95rem;"></div>
+        <div id="doubleCards" style="display:flex; gap:12px; justify-content:center; margin:12px 0;"></div>
+        <div id="doubleActions" style="display:flex; gap:0.6rem; justify-content:center; margin-top:10px;">
+          <button type="button" id="startDoubleBtn" class="upload-btn" style="background:#ffb703; color:#111; margin:0; width:auto; padding:10px 20px;">ダブルアップ</button>
+          <button type="button" id="skipDoubleBtn" class="upload-btn" style="background:#28a745; color:#fff; margin:0; width:auto; padding:10px 20px;">受け取る</button>
+          <button type="button" id="endEarlyBtn" class="upload-btn" style="background:#28a745; color:#fff; display:none; margin:0; width:auto; padding:10px 20px;">終了</button>
+        </div>
       </div>
     </div>
   </div>
@@ -344,9 +349,14 @@
       const modal = document.getElementById('cardGameModal');
       restoreCardSlots();
       const cards = Array.from(modal.querySelectorAll('.card-slot'));
+      const titleEl = document.getElementById('cardGameTitle');
+      const normalView = document.getElementById('normalGameView');
+      const doubleView = document.getElementById('doubleUpView');
+      const normalChoiceActions = document.getElementById('normalChoiceActions');
+      const enterDoubleBtn = document.getElementById('enterDoubleBtn');
+      const acceptNormalBtn = document.getElementById('acceptNormalBtn');
       const msg = document.getElementById('cardMessage');
       const accDisplay = document.getElementById('accumulatedDisplay');
-      const doubleArea = document.getElementById('doubleUpArea');
       const startDoubleBtn = document.getElementById('startDoubleBtn');
       const skipDoubleBtn = document.getElementById('skipDoubleBtn');
       const doubleMessage = document.getElementById('doubleMessage');
@@ -420,59 +430,42 @@
           accumulated.tickets = predeterminedReward.tickets;
           updateAccumDisplay();
 
-          msg.innerHTML = `おめでとうございます！<br><strong>フリー${accumulated.hours}時間 ＋ チケット${accumulated.tickets}枚</strong> を獲得しました！`;
+          msg.innerHTML = `<strong>フリー${accumulated.hours}時間 ＋ チケット${accumulated.tickets}枚</strong> 獲得！`;
 
-          // ダブルアップ選択エリアを表示
           doubleAttempts = 0;
           doubleMessage.textContent = '';
-          if (startDoubleBtn) {
-            startDoubleBtn.style.display = '';
-            startDoubleBtn.disabled = false;
-          }
-          if (skipDoubleBtn) {
-            skipDoubleBtn.style.display = '';
-            skipDoubleBtn.disabled = false;
-          }
-          const existingDoubleCards = document.getElementById('doubleCards');
-          if (existingDoubleCards) existingDoubleCards.remove();
-
-          doubleArea.style.display = '';
+          if (normalChoiceActions) normalChoiceActions.style.display = 'flex';
+          if (enterDoubleBtn) enterDoubleBtn.disabled = false;
+          if (acceptNormalBtn) acceptNormalBtn.disabled = false;
           revealLock = false;
         }, 380);
       }
 
-      // ダブルアップロジック
+      // ダブルアップ画面へ切り替え
       function startDoubleUp() {
-        doubleMessage.textContent = '';
-        startDoubleBtn.disabled = true;
-        skipDoubleBtn.disabled = true;
+        if (normalView) normalView.style.display = 'none';
+        if (doubleView) doubleView.style.display = 'block';
+        if (titleEl) titleEl.textContent = 'ダブルアップ';
+        if (startDoubleBtn) { startDoubleBtn.style.display = ''; startDoubleBtn.disabled = true; }
+        if (skipDoubleBtn) { skipDoubleBtn.style.display = ''; skipDoubleBtn.disabled = true; }
+        if (endEarlyBtn) endEarlyBtn.style.display = 'none';
         performDoubleAttempt();
       }
 
       function performDoubleAttempt() {
         if (doubleAttempts >= 10) {
-          doubleMessage.textContent = 'ダブルアップの上限（10回）に達しました。';
+          doubleMessage.textContent = '上限（10回）に達しました。';
           startDoubleBtn.disabled = true;
           skipDoubleBtn.disabled = false;
           return;
         }
 
-        // 2回目までの挑戦（attempt 0, 1）は50%、3回目以降（attempt >= 2）は45%
         const winRate = (doubleAttempts < 2) ? 0.50 : 0.45;
         const ratePercent = Math.round(winRate * 100);
 
-        doubleMessage.innerHTML = `ダブルアップ挑戦 ${doubleAttempts + 1} 回目（成功率 ${ratePercent}%）：カードを1枚選んでください。`;
+        doubleMessage.innerHTML = `${doubleAttempts + 1}回目（成功率 ${ratePercent}%）`;
 
-        let doubleCards = document.getElementById('doubleCards');
-        if (!doubleCards) {
-          doubleCards = document.createElement('div');
-          doubleCards.id = 'doubleCards';
-          doubleCards.style.display = 'flex';
-          doubleCards.style.gap = '12px';
-          doubleCards.style.justifyContent = 'center';
-          doubleCards.style.marginTop = '8px';
-          doubleArea.appendChild(doubleCards);
-        }
+        const doubleCards = document.getElementById('doubleCards');
         doubleCards.innerHTML = '';
 
         // 2枚の裏面スロットを生成
@@ -564,7 +557,7 @@
 
             if (doubleAttempts < 10) {
               const nextRate = (doubleAttempts < 2) ? 50 : 45;
-              doubleMessage.innerHTML = `成功！報酬が2倍になりました！<br>現在: <strong>${accumulated.hours}時間 / ${accumulated.tickets}枚</strong>（次回の成功率: ${nextRate}%）`;
+              doubleMessage.innerHTML = `成功！2倍（次回 ${nextRate}%）`;
               if (startDoubleBtn) {
                 startDoubleBtn.style.display = '';
                 startDoubleBtn.disabled = false;
@@ -574,38 +567,32 @@
                 skipDoubleBtn.disabled = false;
               }
             } else {
-              // 10回完走
               if (startDoubleBtn) startDoubleBtn.style.display = 'none';
               if (skipDoubleBtn) skipDoubleBtn.style.display = 'none';
-              doubleMessage.innerHTML = '10回連続成功！報酬を保存しています…';
+              doubleMessage.innerHTML = '10回連続成功！保存中…';
               applyRewards().then(ok => {
-                if (ok) {
-                  doubleMessage.innerHTML = `<strong>10回連続成功おめでとうございます！</strong><br>最終報酬: <strong>${accumulated.hours}時間 / ${accumulated.tickets}枚</strong> を確定しました！`;
-                } else {
-                  doubleMessage.innerHTML = '報酬の保存に失敗しました。下のボタンから再試行してください。';
-                }
+                doubleMessage.innerHTML = ok
+                  ? `<strong>10回連続成功！</strong><br>${accumulated.hours}時間 / ${accumulated.tickets}枚 確定`
+                  : '保存に失敗しました。再試行してください。';
                 if (endEarlyBtn) {
-                  endEarlyBtn.textContent = ok ? '報酬を受け取って閉じる' : '保存して閉じる';
+                  endEarlyBtn.textContent = ok ? '終了' : '再試行';
                   endEarlyBtn.style.display = '';
                 }
               });
             }
           } else {
-            // 失敗時：獲得報酬をリセットし、保証としてチケット1枚を付与
             accumulated.hours = 0;
             accumulated.tickets = 1;
             updateAccumDisplay();
             if (startDoubleBtn) startDoubleBtn.style.display = 'none';
             if (skipDoubleBtn) skipDoubleBtn.style.display = 'none';
-            doubleMessage.innerHTML = '失敗しました…。参加保証のチケットを保存しています…';
+            doubleMessage.innerHTML = '失敗…（保証: チケット1枚）保存中…';
             applyRewards().then(ok => {
-              if (ok) {
-                doubleMessage.innerHTML = '失敗しました…。<br>参加保証として <strong>チケット1枚</strong> を獲得しました。';
-              } else {
-                doubleMessage.innerHTML = '失敗しました…。報酬の保存に失敗したため、下のボタンから再試行してください。';
-              }
+              doubleMessage.innerHTML = ok
+                ? '失敗… <strong>チケット1枚</strong> 獲得'
+                : '保存に失敗しました。再試行してください。';
               if (endEarlyBtn) {
-                endEarlyBtn.textContent = ok ? 'チケット1枚を受け取って閉じる' : '保存して閉じる';
+                endEarlyBtn.textContent = ok ? '終了' : '再試行';
                 endEarlyBtn.style.display = '';
               }
             });
@@ -645,8 +632,30 @@
         };
       });
 
+      if (enterDoubleBtn) {
+        enterDoubleBtn.onclick = () => {
+          startDoubleUp();
+        };
+      }
+
+      if (acceptNormalBtn) {
+        acceptNormalBtn.onclick = async () => {
+          acceptNormalBtn.disabled = true;
+          if (enterDoubleBtn) enterDoubleBtn.disabled = true;
+          const ok = await applyRewards();
+          if (ok) {
+            modal.style.display = 'none';
+          } else {
+            acceptNormalBtn.disabled = false;
+            if (enterDoubleBtn) enterDoubleBtn.disabled = false;
+          }
+        };
+      }
+
       startDoubleBtn.onclick = () => {
-        startDoubleUp();
+        startDoubleBtn.disabled = true;
+        skipDoubleBtn.disabled = true;
+        performDoubleAttempt();
       };
 
       skipDoubleBtn.onclick = async () => {
@@ -694,9 +703,12 @@
       // モーダル初期化して表示（即座に選択可能）
       modal.style.display = 'flex';
       accumulated = { hours: 0, tickets: 0 };
-      doubleArea.style.display = 'none';
+      if (titleEl) titleEl.textContent = '報酬ゲーム';
+      if (normalView) normalView.style.display = 'block';
+      if (doubleView) doubleView.style.display = 'none';
+      if (normalChoiceActions) normalChoiceActions.style.display = 'none';
       if (endEarlyBtn) endEarlyBtn.style.display = 'none';
-      msg.textContent = 'カードを1枚選んでください。';
+      msg.textContent = 'カードを1枚選択';
       updateAccumDisplay();
     }
   </script>
