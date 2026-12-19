@@ -176,7 +176,6 @@
             <th>閲覧</th>
             <th class="col-date">投稿時間</th>
             <th class="col-eval">評価</th>
-            <th class="col-action" style="width:44px;text-align:center">編集</th>
           </tr>
         </thead>
         <tbody id="resultBody">
@@ -877,14 +876,6 @@ function showAdPopup(fileId) {
           <button type="button" class="btn-like${vt==='good'?' active':''}" data-id="${Number(item.id)}"><i class="fa-regular fa-thumbs-up" aria-hidden="true"></i> ${Number(item.likes) || 0}</button>
           <button type="button" class="btn-bad${vt==='bad'?' active':''}" data-id="${Number(item.id)}"><i class="fa-regular fa-thumbs-down" aria-hidden="true"></i> ${Number(item.bad) || 0}</button>
         </td>`;
-      // 追加: 編集 / 削除アイコンを1つのアクションセルにまとめて右端に配置（アイコンを密着させる）
-      const actionTd = document.createElement('td');
-      actionTd.className = 'action-cell';
-      actionTd.innerHTML = `
-        <button class="btn-edit icon-btn" data-id="${Number(item.id)}" title="編集" aria-label="編集"><i class="fa-solid fa-pen-to-square"></i></button>
-        <button class="btn-delete icon-btn" data-id="${Number(item.id)}" title="削除" aria-label="削除"><i class="fa-solid fa-trash"></i></button>
-      `;
-      tr.appendChild(actionTd);
       fragment.appendChild(tr);
     });
     

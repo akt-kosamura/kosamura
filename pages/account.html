@@ -17,26 +17,22 @@
 
     <form id="loginForm">
       <h2>登録済の方</h2>
-      <label for="loginEmail">メールアドレス</label>
-      <input id="loginEmail" type="email" autocomplete="email" required>
-      <label for="loginPassword">パスワード</label>
-      <input id="loginPassword" type="password" autocomplete="current-password" required>
+      <input id="loginEmail" type="email" autocomplete="email" placeholder="メールアドレス" aria-label="メールアドレス" required>
+      <input id="loginPassword" type="password" autocomplete="current-password" placeholder="パスワード" aria-label="パスワード" required>
       <button type="submit">ログイン</button>
       <a id="forgotPasswordLink" href="#mode=forgot">パスワードを忘れた方はこちら</a>
     </form>
 
     <form id="resetRequestForm" class="secondary-form" hidden>
       <h2>パスワード再設定</h2>
-      <label for="resetEmail">登録済みメールアドレス</label>
-      <input id="resetEmail" type="email" autocomplete="email" required>
+      <input id="resetEmail" type="email" autocomplete="email" placeholder="登録済みメールアドレス" aria-label="登録済みメールアドレス" required>
       <button type="submit">再設定リンクを送信</button>
       <a href="#mode=login" class="back-to-login">ログインに戻る</a>
     </form>
 
     <form id="requestForm" class="secondary-form">
       <h2>新規登録</h2>
-      <label for="requestEmail">メールアドレス</label>
-      <input id="requestEmail" type="email" autocomplete="email" required>
+      <input id="requestEmail" type="email" autocomplete="email" placeholder="メールアドレス" aria-label="メールアドレス" required>
       <p class="field-hint">学校指定のメールアドレス（例: akt...@e-akita.ed.jp）または許可されたメールアドレスを入力してください。</p>
       <button type="submit" class="secondary-button">登録リンクを送信</button>
     </form>

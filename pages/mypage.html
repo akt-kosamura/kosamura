@@ -39,9 +39,59 @@
     }
 
     #main-content.mypage-container {
-      width: min(100%, 860px);
+      width: min(100%, 1040px);
       margin: 136px auto 0;
       padding: 16px 0 24px;
+    }
+
+    #main-content.mypage-container .mypage-layout {
+      display: grid;
+      grid-template-columns: 220px minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    #main-content.mypage-container .mypage-sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 12px;
+      background: var(--mp-surface);
+      border: 1px solid var(--mp-line);
+      border-radius: 10px;
+      position: sticky;
+      top: 136px;
+    }
+
+    #main-content.mypage-container .mypage-nav-btn {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      min-height: 40px;
+      padding: 9px 12px;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--mp-text);
+      font-size: 0.92rem;
+      font-weight: 600;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    #main-content.mypage-container .mypage-nav-btn:hover {
+      background: #f1f5f9;
+    }
+
+    #main-content.mypage-container .mypage-nav-btn.active {
+      background: #eef4fb;
+      border-color: #d5e2f2;
+      color: var(--mp-accent);
+    }
+
+    #main-content.mypage-container .mypage-panel[hidden] {
+      display: none;
     }
 
     #main-content.mypage-container .page-title {
@@ -359,6 +409,30 @@
       background: var(--mp-danger-hover);
     }
 
+    @media (max-width: 768px) {
+      #main-content.mypage-container .mypage-layout {
+        grid-template-columns: 1fr;
+        gap: 14px;
+      }
+
+      #main-content.mypage-container .mypage-sidebar {
+        position: static;
+        flex-direction: row;
+        overflow-x: auto;
+        padding: 8px;
+        gap: 6px;
+      }
+
+      #main-content.mypage-container .mypage-nav-btn {
+        flex: 1 0 auto;
+        width: auto;
+        justify-content: center;
+        white-space: nowrap;
+        padding: 8px 12px;
+        font-size: 0.88rem;
+      }
+    }
+
     @media (max-width: 600px) {
       body.mypage-page {
         padding: 0 12px 32px;
@@ -395,8 +469,15 @@
   <main id="main-content" class="mypage-container" style="display:none">
     <p id="status" role="status" aria-live="polite"></p>
 
-    <div class="mypage-sections">
-      <section>
+    <div class="mypage-layout">
+      <aside class="mypage-sidebar" aria-label="マイページメニュー">
+        <button type="button" class="mypage-nav-btn active" data-tab="profile"><i class="fa-solid fa-user" aria-hidden="true"></i> 登録情報</button>
+        <button type="button" class="mypage-nav-btn" data-tab="posts"><i class="fa-solid fa-file-lines" aria-hidden="true"></i> 自分の投稿</button>
+        <button type="button" class="mypage-nav-btn" data-tab="account"><i class="fa-solid fa-gear" aria-hidden="true"></i> アカウント管理</button>
+      </aside>
+
+      <div class="mypage-sections">
+      <section class="mypage-panel" data-panel="profile">
         <h2>登録情報</h2>
         <div id="accountSummary" class="account-summary" hidden></div>
         <form id="profileForm">
@@ -426,12 +507,13 @@
         </form>
       </section>
 
-      <section>
+      <section class="mypage-panel" data-panel="posts" hidden>
         <h2>自分の投稿（<span id="postCount">0</span>件）</h2>
         <p id="postStatus" class="section-status" role="status" aria-live="polite"></p>
         <div id="postList" class="post-list">読み込み中…</div>
       </section>
 
+      <div class="mypage-panel" data-panel="account" style="display:grid;gap:20px;" hidden>
       <section>
         <h2>ログアウト</h2>
         <div class="account-row">
@@ -453,6 +535,8 @@
           </div>
         </form>
       </section>
+      </div>
+    </div>
     </div>
   </main>
   <div class="copyright-note">Copyright© 2026 考査村 All Rights Reserved.</div>
@@ -465,6 +549,21 @@
       const profileForm = document.getElementById('profileForm');
       const postList = document.getElementById('postList');
       let currentProfile = null;
+      let myPostsCache = [];
+
+      document.querySelectorAll('.mypage-nav-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const targetTab = btn.dataset.tab;
+          document.querySelectorAll('.mypage-nav-btn').forEach(b => b.classList.toggle('active', b === btn));
+          document.querySelectorAll('.mypage-panel').forEach(panel => {
+            const isTarget = panel.dataset.panel === targetTab;
+            panel.hidden = !isTarget;
+            if (panel.tagName === 'DIV') {
+              panel.style.display = isTarget ? 'grid' : 'none';
+            }
+          });
+        });
+      });
 
       function escapeHtml(value) {
         return String(value == null ? '' : value).replace(/[&<>"']/g, character => ({
@@ -493,12 +592,13 @@
       }
 
       function renderPosts(posts) {
-        document.getElementById('postCount').textContent = String(posts.length);
-        if (!posts.length) {
+        myPostsCache = Array.isArray(posts) ? posts : [];
+        document.getElementById('postCount').textContent = String(myPostsCache.length);
+        if (!myPostsCache.length) {
           postList.textContent = '投稿はありません。';
           return;
         }
-        postList.innerHTML = posts.map(post => {
+        postList.innerHTML = myPostsCache.map(post => {
           const commentText = String(post.comment || '').trim();
           const metaParts = [
             post.stream || '',
@@ -515,12 +615,107 @@
               ${commentText ? `<p class="post-comment">${escapeHtml(commentText)}</p>` : ''}
               <div class="post-actions">
                 <button type="button" class="view-post-file" data-file-id="${fileId}"><i class="fa-solid fa-eye" aria-hidden="true"></i>見る</button>
-                <a href="search.html?editId=${encodeURIComponent(post.id)}"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>編集</a>
+                <button type="button" class="edit-post" data-id="${Number(post.id)}"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>編集</button>
                 <button type="button" class="delete-post" data-id="${Number(post.id)}"><i class="fa-solid fa-trash" aria-hidden="true"></i>削除</button>
               </div>
             </article>
           `;
         }).join('');
+      }
+
+      function openEditPostModal(post) {
+        const overlay = document.createElement('div');
+        overlay.style.cssText = 'position:fixed;inset:0;z-index:5000;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;padding:16px;';
+        overlay.innerHTML = `
+          <div style="background:#fff;padding:20px;border-radius:10px;max-width:520px;width:100%;max-height:90vh;overflow-y:auto;box-shadow:0 8px 30px rgba(0,0,0,0.22);">
+            <h3 style="margin:0 0 12px;font-size:1.05rem;">投稿を編集</h3>
+            <div style="display:grid;gap:10px;">
+              <label style="font-size:0.88rem;font-weight:600;">学年
+                <select id="mpEditGrade" style="width:100%;margin-top:4px;padding:8px;border:1px solid #c8d2e0;border-radius:6px;">
+                  <option>高1</option><option>高2</option><option>高3</option>
+                </select>
+              </label>
+              <label style="font-size:0.88rem;font-weight:600;">年度
+                <select id="mpEditYear" style="width:100%;margin-top:4px;padding:8px;border:1px solid #c8d2e0;border-radius:6px;">
+                  <option>2020（R2）</option><option>2021（R3）</option><option>2022（R4）</option><option>2023（R5）</option><option>2024（R6）</option><option>2025（R7）</option><option>2026（R8）</option><option>不明</option>
+                </select>
+              </label>
+              <label style="font-size:0.88rem;font-weight:600;">種類
+                <select id="mpEditType" style="width:100%;margin-top:4px;padding:8px;border:1px solid #c8d2e0;border-radius:6px;">
+                  <option>前期中間</option><option>前期期末</option><option>後期中間</option><option>後期期末</option><option>考査以外</option>
+                </select>
+              </label>
+              <label style="font-size:0.88rem;font-weight:600;">科目
+                <select id="mpEditSubject" style="width:100%;margin-top:4px;padding:8px;border:1px solid #c8d2e0;border-radius:6px;">
+                  <option>現国・論国</option><option>言文・古探</option><option>数学Ⅰ・Ⅱ・Ⅲ</option><option>数学Ａ・Ｂ・Ｃ</option><option>英語コミュ</option><option>論理表現</option><option>化学・化学基礎</option><option>生物・生物基礎</option><option>物理・物理基礎</option><option>地学・地学基礎</option><option>歴史総合</option><option>地理</option><option>日本史</option><option>世界史</option><option>公共</option><option>情報</option><option>保健体育</option><option>家庭科</option><option>国語</option><option>数学</option><option>理科</option><option>英語</option><option>地歴</option><option>その他</option>
+                </select>
+              </label>
+              <label style="font-size:0.88rem;font-weight:600;">文理区分
+                <select id="mpEditStream" style="width:100%;margin-top:4px;padding:8px;border:1px solid #c8d2e0;border-radius:6px;">
+                  <option>区分なし</option><option>理系のみ</option><option>文系のみ</option><option>理数科のみ</option>
+                </select>
+              </label>
+              <label style="font-size:0.88rem;font-weight:600;">内容
+                <select id="mpEditContent" style="width:100%;margin-top:4px;padding:8px;border:1px solid #c8d2e0;border-radius:6px;">
+                  <option>問題＆解答/解説</option><option>問題のみ</option><option>解答/解説のみ</option>
+                </select>
+              </label>
+              <label style="font-size:0.88rem;font-weight:600;">コメント
+                <textarea id="mpEditComment" style="width:100%;height:90px;margin-top:4px;padding:8px;border:1px solid #c8d2e0;border-radius:6px;font:inherit;"></textarea>
+              </label>
+            </div>
+            <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;">
+              <button type="button" id="mpEditCancel" style="padding:8px 14px;border:1px solid #ccc;border-radius:6px;background:#fff;color:#333;cursor:pointer;">キャンセル</button>
+              <button type="button" id="mpEditSave" style="padding:8px 16px;border:none;border-radius:6px;background:#1769d2;color:#fff;font-weight:600;cursor:pointer;">更新</button>
+            </div>
+          </div>`;
+        document.body.appendChild(overlay);
+        overlay.querySelector('#mpEditGrade').value = post.grade || '高1';
+        overlay.querySelector('#mpEditYear').value = post.year || '不明';
+        overlay.querySelector('#mpEditType').value = post.type || '前期中間';
+        overlay.querySelector('#mpEditSubject').value = post.subject || 'その他';
+        overlay.querySelector('#mpEditStream').value = post.stream || '区分なし';
+        overlay.querySelector('#mpEditContent').value = post.contentType || '問題＆解答/解説';
+        overlay.querySelector('#mpEditComment').value = post.comment || '';
+
+        const close = () => {
+          document.removeEventListener('keydown', onKey);
+          overlay.remove();
+        };
+        const onKey = (e) => { if (e.key === 'Escape') close(); };
+        document.addEventListener('keydown', onKey);
+        overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+        overlay.querySelector('#mpEditCancel').addEventListener('click', close);
+        overlay.querySelector('#mpEditSave').addEventListener('click', async () => {
+          const saveBtn = overlay.querySelector('#mpEditSave');
+          saveBtn.disabled = true;
+          const postStatus = document.getElementById('postStatus');
+          try {
+            await window.kosamuraAPI.updatePost({
+              id: Number(post.id),
+              grade: overlay.querySelector('#mpEditGrade').value,
+              year: overlay.querySelector('#mpEditYear').value,
+              type: overlay.querySelector('#mpEditType').value,
+              subject: overlay.querySelector('#mpEditSubject').value,
+              stream: overlay.querySelector('#mpEditStream').value,
+              contentType: overlay.querySelector('#mpEditContent').value,
+              format: post.format || 'PDF',
+              comment: overlay.querySelector('#mpEditComment').value,
+              likes: Number(post.likes || 0),
+              bad: Number(post.bad || 0)
+            }, '');
+            const posts = await window.kosamuraAPI.getMyPosts();
+            renderPosts(posts);
+            close();
+            if (postStatus) {
+              postStatus.textContent = '投稿を更新しました。';
+              postStatus.className = 'section-status success';
+            }
+          } catch (err) {
+            alert(err && err.message ? err.message : '更新に失敗しました');
+            saveBtn.disabled = false;
+          }
+        });
       }
 
       function promptDeletePassword() {
@@ -625,6 +820,13 @@
           }
           return;
         }
+        const editBtn = event.target.closest('.edit-post');
+        if (editBtn) {
+          const id = Number(editBtn.dataset.id);
+          const targetPost = myPostsCache.find(p => Number(p.id) === id);
+          if (targetPost) openEditPostModal(targetPost);
+          return;
+        }
         const button = event.target.closest('.delete-post');
         if (!button) return;
         const postStatus = document.getElementById('postStatus');
@@ -632,11 +834,9 @@
         const id = Number(button.dataset.id);
         if (!Number.isSafeInteger(id) || id < 1 ||
             !confirm('この投稿を削除しますか？')) return;
-        const editDeletePassword = await promptDeletePassword();
-        if (editDeletePassword === null) return;
         button.disabled = true;
         try {
-          await window.kosamuraAPI.deletePost(id, editDeletePassword);
+          await window.kosamuraAPI.deletePost(id, '');
           const posts = await window.kosamuraAPI.getMyPosts();
           renderPosts(posts);
           if (postStatus) {
