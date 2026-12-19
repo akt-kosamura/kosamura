@@ -569,3 +569,17 @@ td.hidden-col {
     font-size: 0.75rem;
   }
 }
+
+@media (min-width: 1024px) {
+  .filter-fields {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .filter-group select {
+    height: 34px;
+    padding: 4px 8px;
+    font-size: 0.84rem;
+  }
+}

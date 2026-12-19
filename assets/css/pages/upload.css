@@ -778,77 +778,60 @@ input[type="radio"]:focus {
     right: 0.5rem;
   }
   
-  /* スマホでの文字サイズ固定 - どのタグでも統一 */
-  .photo-guide-modal,
-  .photo-guide-modal * {
-    font-size: 16px !important;
-  }
-  
   .photo-guide-title {
-    font-size: 1.75rem !important;
+    font-size: 1.35rem;
   }
-  
+
   .photo-guide-subtitle {
-    font-size: 1rem !important;
+    font-size: 0.9rem;
   }
-  
+
   .photo-guide-heading {
-    font-size: 1.125rem !important;
+    font-size: 1.05rem;
   }
-  
-  .photo-guide-text {
-    font-size: 1rem !important;
+
+  .photo-guide-text,
+  .photo-guide-text-content,
+  .photo-guide-note,
+  .photo-guide-body,
+  .photo-guide-checkbox-label,
+  .photo-guide-checkbox-text {
+    font-size: 0.95rem;
   }
-  
-  .photo-guide-text-content {
-    font-size: 1rem !important;
-  }
-  
+
   .photo-guide-button {
-    font-size: 1rem !important;
+    font-size: 0.95rem;
     padding: 0.8em 2em;
     min-width: 120px;
   }
-  
-  .photo-guide-note {
-    font-size: 1rem !important;
-  }
-  
-  .photo-guide-body {
-    font-size: 1rem !important;
-  }
-  
-  .photo-guide-checkbox-label {
-    font-size: 1rem !important;
-  }
-  
-  .photo-guide-checkbox-text {
-    font-size: 1rem !important;
-  }
-  
-  .photo-guide-checkbox-label input[type="checkbox"] {
-    /* スタイルは新しいinput[type="checkbox"]ルールで統一 */
-  }
-} 
+}
 
 @media (min-width: 1024px) {
   body.upload-page #main-content {
-    max-width: 1320px;
+    max-width: 880px;
   }
 
   .upload-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 24px;
-    align-items: start;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
   }
 
   body.upload-page .upload-grid .card {
-    max-width: none;
-    margin: 0;
+    max-width: 840px;
+    margin: 0 auto;
+    padding: 16px 28px;
+  }
+
+  body.upload-page .upload-grid .card-content {
+    padding: 18px 20px;
+  }
+
+  body.upload-page .upload-grid .form-table td {
+    padding: 10px 8px;
   }
 
   body.upload-page .upload-grid #step2Card {
-    margin-top: 0 !important;
+    margin-top: 0;
   }
 }

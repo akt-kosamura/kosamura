@@ -910,44 +910,54 @@
     
     // フィルタ処理
     async function applyFilter() {
-      const id = document.getElementById('filter-id').value.trim();
-      const grade = document.getElementById('filter-grade').value.trim();
-      const year = document.getElementById('filter-year').value.trim();
-      const type = document.getElementById('filter-type').value.trim();
-      const subject = document.getElementById('filter-subject').value.trim();
-      const stream = document.getElementById('filter-stream').value.trim();
-      const contentType = document.getElementById('filter-contentType').value.trim();
-      const format = document.getElementById('filter-format').value.trim();
-      const comment = document.getElementById('filter-comment').value.trim();
-      const likes = document.getElementById('filter-likes').value.trim();
-      const bad = document.getElementById('filter-bad').value.trim();
-      const publicIP = document.getElementById('filter-publicIP').value.trim();
-      const privateIP = document.getElementById('filter-privateIP').value.trim();
-      const userAgent = document.getElementById('filter-userAgent').value.trim();
-      const platform = document.getElementById('filter-platform').value.trim();
-      const screenResolution = document.getElementById('filter-screenResolution').value.trim();
-      const windowSize = document.getElementById('filter-windowSize').value.trim();
+      const showDeviceEl = document.getElementById('showDeviceInfo');
+      const showDevice = !!(showDeviceEl && showDeviceEl.checked);
+      const getFilterValue = (baseId) => {
+        const targetId = showDevice ? `${baseId}-device` : baseId;
+        const el = document.getElementById(targetId) || document.getElementById(baseId);
+        return el && typeof el.value === 'string' ? el.value.trim() : '';
+      };
+
+      const id = getFilterValue('filter-id');
+      const grade = getFilterValue('filter-grade');
+      const year = getFilterValue('filter-year');
+      const type = getFilterValue('filter-type');
+      const subject = getFilterValue('filter-subject');
+      const stream = getFilterValue('filter-stream');
+      const contentType = getFilterValue('filter-contentType');
+      const format = getFilterValue('filter-format');
+      const fileSize = getFilterValue('filter-fileSize');
+      const comment = getFilterValue('filter-comment');
+      const likes = getFilterValue('filter-likes');
+      const bad = getFilterValue('filter-bad');
+      const publicIP = showDevice ? getFilterValue('filter-publicIP') : '';
+      const privateIP = showDevice ? getFilterValue('filter-privateIP') : '';
+      const userAgent = showDevice ? getFilterValue('filter-userAgent') : '';
+      const platform = showDevice ? getFilterValue('filter-platform') : '';
+      const screenResolution = showDevice ? getFilterValue('filter-screenResolution') : '';
+      const windowSize = showDevice ? getFilterValue('filter-windowSize') : '';
       
       try {
         const data = await window.kosamuraAPI.getData();
         const filtered = data.filter(row =>
-          (id === '' || String(row.id).includes(id)) &&
-          (grade === '' || String(row.grade).includes(grade)) &&
-          (year === '' || String(row.year).includes(year)) &&
-          (type === '' || String(row.type).includes(type)) &&
-          (subject === '' || String(row.subject).includes(subject)) &&
-          (stream === '' || String(row.stream).includes(stream)) &&
-          (contentType === '' || String(row.contentType).includes(contentType)) &&
-          (format === '' || String(row.format).includes(format)) &&
-          (comment === '' || String(row.comment).includes(comment)) &&
-          (likes === '' || String(row.likes).includes(likes)) &&
-          (bad === '' || String(row.bad).includes(bad)) &&
-          (publicIP === '' || String(row.publicIP).includes(publicIP)) &&
-          (privateIP === '' || String(row.privateIP).includes(privateIP)) &&
-          (userAgent === '' || String(row.userAgent).includes(userAgent)) &&
-          (platform === '' || String(row.platform).includes(platform)) &&
-          (screenResolution === '' || String(row.screenResolution).includes(screenResolution)) &&
-          (windowSize === '' || String(row.windowSize).includes(windowSize))
+          (id === '' || String(row.id ?? '').includes(id)) &&
+          (grade === '' || String(row.grade ?? '').includes(grade)) &&
+          (year === '' || String(row.year ?? '').includes(year)) &&
+          (type === '' || String(row.type ?? '').includes(type)) &&
+          (subject === '' || String(row.subject ?? '').includes(subject)) &&
+          (stream === '' || String(row.stream ?? '').includes(stream)) &&
+          (contentType === '' || String(row.contentType ?? '').includes(contentType)) &&
+          (format === '' || String(row.format ?? '').includes(format)) &&
+          (fileSize === '' || String(row.fileSize ?? '').includes(fileSize)) &&
+          (comment === '' || String(row.comment ?? '').includes(comment)) &&
+          (likes === '' || String(row.likes ?? '').includes(likes)) &&
+          (bad === '' || String(row.bad ?? '').includes(bad)) &&
+          (publicIP === '' || String(row.publicIP ?? '').includes(publicIP)) &&
+          (privateIP === '' || String(row.privateIP ?? '').includes(privateIP)) &&
+          (userAgent === '' || String(row.userAgent ?? '').includes(userAgent)) &&
+          (platform === '' || String(row.platform ?? '').includes(platform)) &&
+          (screenResolution === '' || String(row.screenResolution ?? '').includes(screenResolution)) &&
+          (windowSize === '' || String(row.windowSize ?? '').includes(windowSize))
         );
         renderTable(filtered);
       } catch (error) {

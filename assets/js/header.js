@@ -46,10 +46,42 @@
         <div class="site-subtitle">無料・匿名で使える過去問共有サイト</div>
       </div>
       <div id="freeModeStatus" class="free-mode-status"></div>
-      <nav aria-label="メインナビゲーション">
+      <button type="button" id="navToggleBtn" class="nav-toggle-btn" aria-label="メニューを開く" aria-expanded="false" aria-controls="site-nav">
+        <span></span><span></span><span></span>
+      </button>
+      <nav id="site-nav" aria-label="メインナビゲーション">
         <ul>${navItems}</ul>
       </nav>
     </div>`;
+
+  const navToggleBtn = document.getElementById('navToggleBtn');
+  const siteNav = document.getElementById('site-nav');
+  if (navToggleBtn && siteNav) {
+    const closeNav = () => {
+      siteNav.classList.remove('open');
+      navToggleBtn.classList.remove('active');
+      navToggleBtn.setAttribute('aria-expanded', 'false');
+      navToggleBtn.setAttribute('aria-label', 'メニューを開く');
+    };
+    navToggleBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = !siteNav.classList.contains('open');
+      siteNav.classList.toggle('open', willOpen);
+      navToggleBtn.classList.toggle('active', willOpen);
+      navToggleBtn.setAttribute('aria-expanded', String(willOpen));
+      navToggleBtn.setAttribute('aria-label', willOpen ? 'メニューを閉じる' : 'メニューを開く');
+      syncHeaderOffsets();
+    });
+    siteNav.addEventListener('click', (e) => {
+      if (e.target.closest('a')) closeNav();
+    });
+    document.addEventListener('click', (e) => {
+      if (!header.contains(e.target)) closeNav();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeNav();
+    });
+  }
 
   function readRewardSnapshot() {
     let timer = parseInt(localStorage.getItem('freeModeEnd') || '0', 10) || 0;

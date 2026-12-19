@@ -507,20 +507,107 @@ table.collection td:first-child {
   
 }
 
-@media (max-width: 600px) {
+/* ハンバーガーメニューボタン（PCでは非表示） */
+#site-header .nav-toggle-btn {
+  display: none;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: #ffffff;
+  cursor: pointer;
+}
+
+#site-header .nav-toggle-btn span {
+  display: block;
+  width: 20px;
+  height: 2px;
+  background: #1d1d1f;
+  border-radius: 2px;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+#site-header .nav-toggle-btn.active span:nth-child(1) {
+  transform: translateY(7px) rotate(45deg);
+}
+#site-header .nav-toggle-btn.active span:nth-child(2) {
+  opacity: 0;
+}
+#site-header .nav-toggle-btn.active span:nth-child(3) {
+  transform: translateY(-7px) rotate(-45deg);
+}
+
+@media (max-width: 768px) {
   #site-header .header-inner {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 6px;
-    padding: 10px 1.5% 0;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
   }
-  
+
   #site-header .header-title {
+    flex: 1 1 auto;
     flex-direction: column;
     align-items: flex-start;
-    gap: 4px;
+    gap: 2px;
   }
-  
+
+  #site-header #freeModeStatus {
+    margin: 0;
+    font-size: 13px;
+    padding: 3px 10px;
+    height: 30px;
+  }
+
+  #site-header .nav-toggle-btn {
+    display: inline-flex;
+  }
+
+  #site-header nav {
+    display: none;
+    width: 100%;
+    overflow-x: visible;
+    border-top: 1px solid #e5e7eb;
+    padding-top: 6px;
+  }
+
+  #site-header nav.open {
+    display: block;
+  }
+
+  #site-header nav ul {
+    flex-direction: column;
+    align-items: stretch;
+    white-space: normal;
+  }
+
+  #site-header nav ul li a {
+    font-size: 0.95rem;
+    padding: 10px 12px;
+    border-bottom: 1px solid #f1f5f9;
+  }
+
+  #site-header nav ul li a.active {
+    border-bottom: 1px solid #0071e3;
+  }
+
+  #site-header .site-title {
+    font-size: 1.3rem;
+  }
+
+  #site-header .site-subtitle {
+    font-size: 0.78rem;
+  }
+
+  .hero-title {
+    font-size: 1.8rem;
+  }
+}
 
 /* popup common styles (shared with search/table) */
 .popup-overlay { position: fixed; left:0; top:0; right:0; bottom:0; display:flex; align-items:center; justify-content:center; z-index:5000; background: rgba(0,0,0,0.45); }
@@ -529,31 +616,6 @@ table.collection td:first-child {
 .popup-content h2 { margin:0 0 0.6rem 0; font-size:1.05rem; }
 .countdown-text { font-size:1.6rem; text-align:center; }
 .ad-video { background:#000; border-radius:8px; overflow:hidden; padding:0.4rem; margin-bottom:0.6rem; }
-  #site-header nav ul {
-    flex-direction: row;
-    align-items: center;
-    justify-content: flex-start;
-    gap: 0;
-  }
-  
-  #site-header nav ul li a {
-    font-size: 0.97rem;
-    padding: 8px 8px;
-    border-bottom-width: 3px;
-  }
-  
-  #site-header .site-title {
-    font-size: 1.4rem;
-  }
-  
-  #site-header .site-subtitle {
-    font-size: 0.8rem;
-  }
-  
-  .hero-title {
-    font-size: 2rem;
-  }
-}
 
 /* ===== アニメーション ===== */
 @keyframes fadeIn {

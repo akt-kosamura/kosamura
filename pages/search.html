@@ -132,10 +132,7 @@
 
       <div class="controls-section">
         <div class="controls-left">
-          <label><input type="checkbox" id="toggleDate" checked> 投稿時間表示</label>
-          <label><input type="checkbox" id="toggleFormatCol"> ファイル形式表示</label>
-          <label><input type="checkbox" id="toggleEval" checked> 評価表示</label>
-            <label>
+          <label>
             コメント表示：
             <select id="commentMode">
               <option value="compact">コンパクトビュー</option>
@@ -681,6 +678,9 @@ function showAdPopup(fileId) {
         return Number.isFinite(n) && n >= 0 ? Math.floor(n) : null;
       };
 
+      const likeHtml = count => `<i class="fa-regular fa-thumbs-up" aria-hidden="true"></i> ${count}`;
+      const badHtml = count => `<i class="fa-regular fa-thumbs-down" aria-hidden="true"></i> ${count}`;
+
       tr.dataset.voteBusy = '1';
       if (likeBtn) likeBtn.disabled = true;
       if (badBtn) badBtn.disabled = true;
@@ -690,64 +690,64 @@ function showAdPopup(fileId) {
             if (rollbackVote === 'good') {
               likeBtn.classList.remove('active');
               localStorage.removeItem(voteKey);
-              likeBtn.textContent = String(Math.max(0, rollbackLikes - 1));
+              likeBtn.innerHTML = likeHtml(Math.max(0, rollbackLikes - 1));
               const serverLikes = parseServerCount(await kosamuraAPI.unlike(id));
               if (serverLikes === null) throw new Error('評価数の取得結果が不正です');
-              likeBtn.textContent = String(serverLikes);
+              likeBtn.innerHTML = likeHtml(serverLikes);
             } else {
               if (rollbackVote === 'bad' && badBtn) {
                 badBtn.classList.remove('active');
                 localStorage.removeItem(voteKey);
-                badBtn.textContent = String(Math.max(0, rollbackBad - 1));
+                badBtn.innerHTML = badHtml(Math.max(0, rollbackBad - 1));
                 const serverBad = parseServerCount(await kosamuraAPI.unbad(id));
                 if (serverBad === null) throw new Error('評価数の取得結果が不正です');
-                badBtn.textContent = String(serverBad);
+                badBtn.innerHTML = badHtml(serverBad);
                 rollbackVote = '';
                 rollbackBad = serverBad;
               }
               likeBtn.classList.add('active');
               localStorage.setItem(voteKey, 'good');
-              likeBtn.textContent = String(rollbackLikes + 1);
+              likeBtn.innerHTML = likeHtml(rollbackLikes + 1);
               const serverLikes = parseServerCount(await kosamuraAPI.like(id));
               if (serverLikes === null) throw new Error('評価数の取得結果が不正です');
-              likeBtn.textContent = String(serverLikes);
+              likeBtn.innerHTML = likeHtml(serverLikes);
             }
           } else {
             if (rollbackVote === 'bad') {
               badBtn.classList.remove('active');
               localStorage.removeItem(voteKey);
-              badBtn.textContent = String(Math.max(0, rollbackBad - 1));
+              badBtn.innerHTML = badHtml(Math.max(0, rollbackBad - 1));
               const serverBad = parseServerCount(await kosamuraAPI.unbad(id));
               if (serverBad === null) throw new Error('評価数の取得結果が不正です');
-              badBtn.textContent = String(serverBad);
+              badBtn.innerHTML = badHtml(serverBad);
             } else {
               if (rollbackVote === 'good' && likeBtn) {
                 likeBtn.classList.remove('active');
                 localStorage.removeItem(voteKey);
-                likeBtn.textContent = String(Math.max(0, rollbackLikes - 1));
+                likeBtn.innerHTML = likeHtml(Math.max(0, rollbackLikes - 1));
                 const serverLikes = parseServerCount(await kosamuraAPI.unlike(id));
                 if (serverLikes === null) throw new Error('評価数の取得結果が不正です');
-                likeBtn.textContent = String(serverLikes);
+                likeBtn.innerHTML = likeHtml(serverLikes);
                 rollbackVote = '';
                 rollbackLikes = serverLikes;
               }
               badBtn.classList.add('active');
               localStorage.setItem(voteKey, 'bad');
-              badBtn.textContent = String(rollbackBad + 1);
+              badBtn.innerHTML = badHtml(rollbackBad + 1);
               const serverBad = parseServerCount(await kosamuraAPI.bad(id));
               if (serverBad === null) throw new Error('評価数の取得結果が不正です');
-              badBtn.textContent = String(serverBad);
+              badBtn.innerHTML = badHtml(serverBad);
             }
           }
         } catch (err) {
           if (rollbackVote) localStorage.setItem(voteKey, rollbackVote);
           else localStorage.removeItem(voteKey);
           if (likeBtn) {
-            likeBtn.textContent = String(rollbackLikes);
+            likeBtn.innerHTML = likeHtml(rollbackLikes);
             likeBtn.classList.toggle('active', rollbackVote === 'good');
           }
           if (badBtn) {
-            badBtn.textContent = String(rollbackBad);
+            badBtn.innerHTML = badHtml(rollbackBad);
             badBtn.classList.toggle('active', rollbackVote === 'bad');
           }
           alert(err && err.message ? err.message : '評価の更新に失敗しました');
@@ -874,8 +874,8 @@ function showAdPopup(fileId) {
   <td class="link-cell"><a href="javascript:void(0)" class="view-link" data-file-id="${Number(item.fileId || item.id)}">見る</a></td>
   <td class="col-date date-cell">${escapeHtml(rel)}</td>
         <td class="col-eval eval-cell">
-          <button class="btn-like${vt==='good'?' active':''}" data-id="${Number(item.id)}">${Number(item.likes) || 0}</button>
-          <button class="btn-bad${vt==='bad'?' active':''}" data-id="${Number(item.id)}">${Number(item.bad) || 0}</button>
+          <button type="button" class="btn-like${vt==='good'?' active':''}" data-id="${Number(item.id)}"><i class="fa-regular fa-thumbs-up" aria-hidden="true"></i> ${Number(item.likes) || 0}</button>
+          <button type="button" class="btn-bad${vt==='bad'?' active':''}" data-id="${Number(item.id)}"><i class="fa-regular fa-thumbs-down" aria-hidden="true"></i> ${Number(item.bad) || 0}</button>
         </td>`;
       // 追加: 編集 / 削除アイコンを1つのアクションセルにまとめて右端に配置（アイコンを密着させる）
       const actionTd = document.createElement('td');
@@ -996,19 +996,13 @@ function showAdPopup(fileId) {
     if (noResultsRow) tb.appendChild(noResultsRow);
   }
 
-  // カラム表示制御（パフォーマンス改善版）
+  // カラム表示制御（投稿時間：常時表示 / ファイル形式：常時非表示 / 評価：常時表示）
   function applyColumns() {
-    // 基本的なカラム表示制御
-    const toggleDate = document.getElementById('toggleDate').checked;
-    const toggleFormatCol = document.getElementById('toggleFormatCol').checked;
-    const toggleEval = document.getElementById('toggleEval').checked;
     const commentMode = document.getElementById('commentMode').value;
     
-    // 一括でクラスを適用
-    document.querySelectorAll('.col-date').forEach(c => c.classList.toggle('hidden-col', !toggleDate));
-    document.querySelectorAll('.format-cell').forEach(c => c.classList.toggle('hidden-col', !toggleFormatCol));
-    document.querySelectorAll('th.col-format').forEach(th => th.classList.toggle('hidden-col', !toggleFormatCol));
-    document.querySelectorAll('.col-eval').forEach(c => c.classList.toggle('hidden-col', !toggleEval));
+    document.querySelectorAll('.col-date').forEach(c => c.classList.remove('hidden-col'));
+    document.querySelectorAll('.format-cell, th.col-format').forEach(c => c.classList.add('hidden-col'));
+    document.querySelectorAll('.col-eval').forEach(c => c.classList.remove('hidden-col'));
     document.querySelectorAll('th.col-comment, td.comment-cell').forEach(el => el.classList.toggle('hidden-col', commentMode==='none'));
     
     // コメント表示制御（必要な場合のみ実行）
@@ -1105,9 +1099,6 @@ function showAdPopup(fileId) {
       applyFilters();
     };
     document.getElementById('btnRefresh').onclick = clearCacheAndFetch;
-    document.getElementById('toggleDate').onchange = applyColumns;
-    document.getElementById('toggleFormatCol').onchange = applyColumns;
-    document.getElementById('toggleEval').onchange = applyColumns;
     document.getElementById('commentMode').onchange = applyColumns;
     document.getElementById('sortMenu').onchange = applySort;
      applyColumns();
