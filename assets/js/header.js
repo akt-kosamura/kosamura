@@ -43,7 +43,7 @@
     <div class="header-inner">
       <div class="header-title">
         <div class="site-title">秋高考査村</div>
-        <div class="site-subtitle">無料・匿名で使える過去問共有サイト</div>
+        <div class="site-subtitle">過去問共有</div>
       </div>
       <div id="freeModeStatus" class="free-mode-status"></div>
       <button type="button" id="navToggleBtn" class="nav-toggle-btn" aria-label="メニューを開く" aria-expanded="false" aria-controls="site-nav">
@@ -120,7 +120,7 @@
     const freeModeEnd = reward.timer;
     const remaining = Math.max(0, freeModeEnd - Date.now());
     if (remaining <= 0 && tickets <= 0) {
-      status.textContent = '問題アップロードで待ち時間ゼロ';
+      status.textContent = '問題アップで待ち時間ゼロ';
       status.className = 'free-mode-status ad';
       return;
     }
