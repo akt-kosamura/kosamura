@@ -43,7 +43,7 @@
     <div class="header-inner">
       <div class="header-title">
         <div class="site-title">秋高考査村</div>
-        <div class="site-subtitle">過去問共有</div>
+        <div class="site-subtitle">過去問共有サイト</div>
       </div>
       <div id="freeModeStatus" class="free-mode-status"></div>
       <button type="button" id="navToggleBtn" class="nav-toggle-btn" aria-label="メニューを開く" aria-expanded="false" aria-controls="site-nav">
