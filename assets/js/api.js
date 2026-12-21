@@ -482,8 +482,8 @@ class KosamuraAPI {
 </head>
 <body>
   <div class="spinner" aria-hidden="true"></div>
-  <div class="message" role="status" aria-live="polite">ファイルを読み込んでいます…</div>
-  <div class="sub">データサイズによっては数秒かかる場合があります</div>
+  <div class="message" role="status" aria-live="polite">問題サーバと通信中…</div>
+  <div class="sub">しばらくお待ちください。</div>
 </body>
 </html>`);
         popup.document.close();
