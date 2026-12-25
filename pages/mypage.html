@@ -40,8 +40,8 @@
 
     #main-content.mypage-container {
       width: min(100%, 1040px);
-      margin: 136px auto 0;
-      padding: 16px 0 24px;
+      margin: calc(var(--header-height, 60px) + var(--announcement-height, 0px) + 12px) auto 0;
+      padding: 12px 0 24px;
     }
 
     #main-content.mypage-container .mypage-layout {
@@ -439,7 +439,7 @@
       }
 
       #main-content.mypage-container {
-        margin-top: 158px;
+        margin-top: calc(var(--header-height, 60px) + var(--announcement-height, 0px) + 12px);
       }
 
       #main-content.mypage-container section {

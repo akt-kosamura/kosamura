@@ -7,6 +7,9 @@ class KosamuraAPI {
       (typeof window !== 'undefined' && window.KOSAMURA_API_BASE_URL) ||
       (meta && meta.content) ||
       'https://script.google.com/macros/s/AKfycbzS-uZ4c1OMBcCSq38G1Vx7a04BO3R7n7SLRJNVGSRS4AcjuYlDPSzTYDhMbpVebAnJ/exec';
+    this._dataCache = null;
+    this._dataCacheAt = 0;
+    this._rewardStatusInFlight = null;
   }
 
   get sessionToken() {
@@ -117,7 +120,21 @@ class KosamuraAPI {
   async getData() {
     const response = await this._post('getData', {}, { adminToken: true });
     if (!Array.isArray(response.result)) throw new Error('投稿データの形式が正しくありません');
+    this._dataCache = response.result;
+    this._dataCacheAt = Date.now();
     return response.result;
+  }
+
+  async getDataCached(maxAgeMs = 3 * 60 * 1000) {
+    if (this._dataCache && Date.now() - this._dataCacheAt < maxAgeMs) {
+      return this._dataCache;
+    }
+    return this.getData();
+  }
+
+  invalidateDataCache() {
+    this._dataCache = null;
+    this._dataCacheAt = 0;
   }
 
   async getStats() {
@@ -187,6 +204,7 @@ class KosamuraAPI {
     if (!Number.isSafeInteger(postId) || postId < 1) {
       throw new Error('アップロードした投稿IDを取得できませんでした');
     }
+    this.invalidateDataCache();
     return {
       id: postId,
       rewardToken: result.rewardToken ? String(result.rewardToken) : ''
@@ -245,6 +263,7 @@ class KosamuraAPI {
       editDeletePassword: editDeletePassword == null ? '' : String(editDeletePassword)
     }, { adminToken: true });
     if (response.success !== true) throw new Error('投稿が見つからないか、削除権限がありません');
+    this.invalidateDataCache();
     return response;
   }
 
@@ -254,6 +273,7 @@ class KosamuraAPI {
       editDeletePassword: editDeletePassword == null ? '' : String(editDeletePassword)
     }, { adminToken: true });
     if (response.result !== 'ok') throw new Error(response.result || '更新に失敗しました');
+    this.invalidateDataCache();
     return response.result;
   }
 
@@ -262,6 +282,7 @@ class KosamuraAPI {
       ids
     }, { adminToken: true });
     if (response.success !== true) throw new Error('一括削除に失敗しました');
+    this.invalidateDataCache();
     return response;
   }
 
@@ -318,7 +339,7 @@ class KosamuraAPI {
       } catch (e) {}
     }
     if (typeof window !== 'undefined' && typeof window.updateFreeModeStatus === 'function') {
-      try { window.updateFreeModeStatus(); } catch (e) {}
+      try { window.updateFreeModeStatus(normalized); } catch (e) {}
     }
     return normalized;
   }
@@ -329,7 +350,7 @@ class KosamuraAPI {
       localStorage.removeItem('viewTickets');
     }
     if (typeof window !== 'undefined' && typeof window.updateFreeModeStatus === 'function') {
-      try { window.updateFreeModeStatus(); } catch (e) {}
+      try { window.updateFreeModeStatus({ timer: 0, ticket: 0 }); } catch (e) {}
     }
   }
 
@@ -337,8 +358,15 @@ class KosamuraAPI {
     if (!this.sessionToken) {
       return this._syncLocalReward({ timer: 0, ticket: 0 });
     }
-    const response = await this._post('getRewardStatus');
-    return this._syncLocalReward(response.result || {});
+    if (this._rewardStatusInFlight) {
+      return this._rewardStatusInFlight;
+    }
+    this._rewardStatusInFlight = this._post('getRewardStatus')
+      .then(response => this._syncLocalReward(response.result || {}))
+      .finally(() => {
+        this._rewardStatusInFlight = null;
+      });
+    return this._rewardStatusInFlight;
   }
 
   async addUserReward(rewardToken, hours = 0, tickets = 0) {
@@ -495,13 +523,12 @@ class KosamuraAPI {
     try {
       const token = await this.getTemporaryAccessToken(fileId);
       const result = await this.accessFileWithToken(fileId, token);
-      const binary = atob(result.data);
-      const bytes = new Uint8Array(binary.length);
-      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      const contentType = result.contentType || 'application/octet-stream';
+      const res = await fetch(`data:${contentType};base64,${result.data}`);
+      const blob = await res.blob();
       if (options && options.consumeTicket) {
         await this.consumeTicket();
       }
-      const blob = new Blob([bytes], { type: result.contentType || 'application/octet-stream' });
       const blobUrl = URL.createObjectURL(blob);
       popup.location.replace(blobUrl);
       const revokeTimer = window.setInterval(() => {

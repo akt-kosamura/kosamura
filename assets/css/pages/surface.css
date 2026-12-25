@@ -1,20 +1,13 @@
-:root {
-  --surface-blue: #1769d2;
-  --surface-ink: #263445;
-  --surface-muted: #68778a;
-  --surface-line: #e1e7ef;
-}
-
 body {
   color: var(--surface-ink);
-  background: #f4f6f9;
+  background: var(--surface-bg);
 }
 
 body.upload-page #main-content {
   width: min(1000px, calc(100% - 32px));
   max-width: none;
-  margin: 66px auto 36px;
-  padding: 24px 0 36px;
+  margin: calc(var(--header-height, 60px) + var(--announcement-height, 0px) + 12px) auto 28px;
+  padding: 12px 0 28px;
 }
 
 body.upload-page #main-content > h1,
@@ -87,8 +80,9 @@ body.upload-page .upload-btn {
 }
 
 body.collection-page {
-  padding: 150px 24px 24px;
-  background: #f4f6f9;
+  margin-top: calc(var(--header-height, 60px) + var(--announcement-height, 0px) + 12px);
+  padding: 0 20px 24px;
+  background: var(--surface-bg);
 }
 
 body.collection-page > h1 {
@@ -233,8 +227,8 @@ body.mobile-home .stat-card {
 body.mobile-home .main {
   width: min(920px, calc(100% - 24px));
   max-width: none;
-  margin: 120px auto 28px;
-  padding: 18px 0;
+  margin: calc(var(--header-height, 60px) + var(--announcement-height, 0px) + 12px) auto 28px;
+  padding: 14px 0;
 }
 
 body.mobile-home .intro-section {
@@ -320,29 +314,34 @@ body.mobile-home .scroll-down-indicator {
 
 @media (max-width: 700px) {
   body.upload-page #main-content {
-    width: calc(100% - 24px);
-    margin-top: 120px;
-    padding-top: 18px;
+    width: calc(100% - 16px);
+    margin-top: calc(var(--header-height, 60px) + var(--announcement-height, 0px) + 12px);
+    padding: 8px 0 24px;
+  }
+
+  body.upload-page .card {
+    border-radius: var(--radius-lg);
   }
 
   body.upload-page .card-content {
-    padding: 14px 12px;
+    padding: 12px 10px;
   }
 
   body.upload-page .card-title,
   body.upload-page .card.card-closed .card-title {
-    padding: 13px 14px;
+    padding: 12px 14px;
   }
 
   body.upload-page .form-table td:first-child {
-    width: 92px;
-    min-width: 92px;
+    width: 86px;
+    min-width: 86px;
     padding-right: 8px;
     white-space: normal;
   }
 
   body.collection-page {
-    padding: 220px 12px 18px;
+    margin-top: calc(var(--header-height, 60px) + var(--announcement-height, 0px) + 12px);
+    padding: 0 10px 18px;
   }
 
   body.simple-info-page {
@@ -355,8 +354,8 @@ body.mobile-home .scroll-down-indicator {
   }
 
   body.mobile-home .main {
-    width: calc(100% - 24px);
-    margin-top: 120px;
-    padding: 14px 0;
+    width: calc(100% - 20px);
+    margin-top: calc(var(--header-height, 60px) + var(--announcement-height, 0px) + 12px);
+    padding: 10px 0;
   }
 }

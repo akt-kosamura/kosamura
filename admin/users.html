@@ -14,33 +14,154 @@
     }
 
     * { box-sizing: border-box; }
-    body { margin: 0; min-height: 100vh; display: grid; grid-template-columns: 220px 1fr; }
-    aside { padding: 22px 16px; background: #fff; border-right: 1px solid #e1e7ef; }
-    aside a { display: block; padding: 9px 10px; color: #263445; text-decoration: none; }
+    body { margin: 0; min-height: 100vh; display: grid; grid-template-columns: 200px 1fr; }
+    aside { padding: 18px 12px; background: #fff; border-right: 1px solid #e1e7ef; }
+    aside a { display: block; padding: 8px 10px; color: #263445; text-decoration: none; font-size: 0.9rem; }
     aside a.active { background: #e8f1fc; border-radius: 7px; font-weight: 700; }
-    main { padding: 28px; min-width: 0; }
-    h1 { margin-top: 0; }
-    #status { min-height: 1.5em; white-space: pre-line; }
-    .user-card { margin: 14px 0; padding: 18px; border: 1px solid #e1e7ef; border-radius: 10px; background: #fff; }
-    .user-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
-    .user-email { font-weight: 700; overflow-wrap: anywhere; }
-    .user-meta { color: #667085; }
-    .settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-    label { display: grid; gap: 5px; font-size: 0.9rem; font-weight: 600; }
+    main { padding: 20px 24px; min-width: 0; }
+    h1 { margin: 0 0 8px; font-size: 1.4rem; }
+    #status { min-height: 1.4em; margin: 0 0 10px; white-space: pre-line; font-size: 0.9rem; }
+
+    /* PC: 1行1ユーザーの高密度データテーブル */
+    .users-table-wrap {
+      overflow-x: auto;
+      background: #fff;
+      border: 1px solid #e1e7ef;
+      border-radius: 10px;
+    }
+    .users-table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 920px;
+      font-size: 0.85rem;
+    }
+    .users-table th,
+    .users-table td {
+      padding: 6px 8px;
+      border-bottom: 1px solid #e8edf3;
+      vertical-align: middle;
+      text-align: left;
+    }
+    .users-table th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: #f3f6fa;
+      color: #526179;
+      font-size: 0.78rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .users-table tbody tr:nth-child(even) { background: #fbfcfe; }
+    .users-table tbody tr:hover { background: #f2f7fd; }
+    .user-email { font-weight: 700; overflow-wrap: anywhere; font-size: 0.84rem; }
+    .user-meta { color: #667085; font-size: 0.78rem; margin-top: 2px; }
     input, select, textarea, button { font: inherit; }
-    input, select, textarea { width: 100%; padding: 8px; border: 1px solid #c8d2e0; border-radius: 6px; }
-    textarea { min-height: 72px; resize: vertical; }
-    .warning-field { grid-column: 1 / -1; }
-    button { padding: 8px 14px; border: 0; border-radius: 6px; background: #0969da; color: #fff; cursor: pointer; }
-    button:disabled { opacity: 0.65; cursor: wait; }
-    .save-row { display: flex; justify-content: flex-end; margin-top: 12px; }
+    .users-table input,
+    .users-table select,
+    .users-table textarea {
+      width: 100%;
+      padding: 4px 6px;
+      border: 1px solid #c8d2e0;
+      border-radius: 5px;
+      font-size: 0.82rem;
+      background: #fff;
+    }
+    .users-table select,
+    .users-table input[type="datetime-local"] {
+      height: 30px;
+    }
+    .users-table textarea {
+      min-height: 30px;
+      height: 30px;
+      resize: vertical;
+      line-height: 1.35;
+    }
+    button.save-penalty {
+      padding: 5px 12px;
+      border: 0;
+      border-radius: 5px;
+      background: #0969da;
+      color: #fff;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    button.save-penalty:hover { background: #0754ae; }
+    button.save-penalty:disabled { opacity: 0.65; cursor: wait; }
+    .col-action { width: 72px; text-align: center; }
+    .col-status { width: 170px; }
+    .col-until { width: 185px; }
+    .col-user { width: 230px; }
     .error { color: #b42318; }
-    @media (max-width: 700px) {
+
+    /* Mobile: 従来のカード形式にフォールバック */
+    @media (max-width: 768px) {
       body { display: block; }
-      aside { border-right: 0; border-bottom: 1px solid #e1e7ef; }
-      main { padding: 18px; }
-      .settings { grid-template-columns: 1fr; }
-      .warning-field { grid-column: auto; }
+      aside { border-right: 0; border-bottom: 1px solid #e1e7ef; padding: 12px; }
+      aside a { display: inline-block; padding: 6px 10px; }
+      main { padding: 14px 12px; }
+      .users-table-wrap {
+        overflow: visible;
+        background: transparent;
+        border: 0;
+      }
+      .users-table,
+      .users-table tbody,
+      .users-table tr,
+      .users-table td {
+        display: block;
+        width: 100%;
+        min-width: 0;
+      }
+      .users-table thead {
+        display: none;
+      }
+      .users-table tbody tr.user-row {
+        margin: 0 0 12px;
+        padding: 14px;
+        border: 1px solid #e1e7ef;
+        border-radius: 10px;
+        background: #fff;
+      }
+      .users-table tbody tr.user-row td {
+        border: 0;
+        padding: 5px 0;
+      }
+      .users-table tbody tr.user-row td::before {
+        content: attr(data-label);
+        display: block;
+        font-size: 0.78rem;
+        font-weight: 600;
+        color: #53647a;
+        margin-bottom: 4px;
+      }
+      .users-table tbody tr.user-row td.col-user::before,
+      .users-table tbody tr.user-row td.col-action::before {
+        content: none;
+      }
+      .users-table tbody tr.user-row td.col-user {
+        margin-bottom: 6px;
+        padding-bottom: 8px;
+        border-bottom: 1px solid #eef2f6;
+      }
+      .users-table tbody tr.user-row td.col-action {
+        text-align: right;
+        padding-top: 8px;
+      }
+      .users-table select,
+      .users-table input[type="datetime-local"] {
+        height: 36px;
+        font-size: 0.9rem;
+      }
+      .users-table textarea {
+        min-height: 68px;
+        height: auto;
+        font-size: 0.9rem;
+      }
+      .col-user, .col-status, .col-until, .col-action { width: auto; }
+      button.save-penalty { padding: 8px 16px; font-size: 0.9rem; }
     }
   </style>
 </head>
@@ -101,30 +222,47 @@
             usersElement.textContent = '登録ユーザーはいません。';
             return;
           }
-          usersElement.innerHTML = users.map(user => `
-            <section class="user-card" data-email="${escapeHtml(user.email)}">
-              <div class="user-heading">
-                <span class="user-email">${escapeHtml(user.email)}</span>
-                <span class="user-meta">${escapeHtml(user.nickname)} / ${escapeHtml(user.grade)} ${escapeHtml(user.className)}</span>
-              </div>
-              <div class="settings">
-                <label>利用状態
-                  <select class="penalty-type">
-                    <option value="none" ${user.penaltyType === 'none' ? 'selected' : ''}>なし（通常）</option>
-                    <option value="temporary" ${user.penaltyType === 'temporary' ? 'selected' : ''}>期間限定の利用禁止</option>
-                    <option value="permanent" ${user.penaltyType === 'permanent' ? 'selected' : ''}>永久停止</option>
-                  </select>
-                </label>
-                <label>解除日時（期間限定の場合）
-                  <input class="penalty-until" type="datetime-local" value="${localDateTime(user.penaltyUntil)}">
-                </label>
-                <label class="warning-field">警告メッセージ
-                  <textarea class="warning-message" maxlength="500">${escapeHtml(user.warningMessage)}</textarea>
-                </label>
-              </div>
-              <div class="save-row"><button type="button" class="save-penalty">保存</button></div>
-            </section>
-          `).join('');
+          usersElement.innerHTML = `
+            <div class="users-table-wrap">
+              <table class="users-table">
+                <thead>
+                  <tr>
+                    <th class="col-user">ユーザー</th>
+                    <th class="col-status">利用状態</th>
+                    <th class="col-until">解除日時</th>
+                    <th>警告メッセージ</th>
+                    <th class="col-action">操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${users.map(user => `
+                    <tr class="user-row" data-email="${escapeHtml(user.email)}">
+                      <td class="col-user">
+                        <div class="user-email">${escapeHtml(user.email)}</div>
+                        <div class="user-meta">${escapeHtml(user.nickname)} / ${escapeHtml(user.grade)} ${escapeHtml(user.className)}</div>
+                      </td>
+                      <td class="col-status" data-label="利用状態">
+                        <select class="penalty-type" aria-label="利用状態">
+                          <option value="none" ${user.penaltyType === 'none' ? 'selected' : ''}>なし（通常）</option>
+                          <option value="temporary" ${user.penaltyType === 'temporary' ? 'selected' : ''}>期間限定の利用禁止</option>
+                          <option value="permanent" ${user.penaltyType === 'permanent' ? 'selected' : ''}>永久停止</option>
+                        </select>
+                      </td>
+                      <td class="col-until" data-label="解除日時（期間限定の場合）">
+                        <input class="penalty-until" type="datetime-local" aria-label="解除日時" value="${localDateTime(user.penaltyUntil)}">
+                      </td>
+                      <td data-label="警告メッセージ">
+                        <textarea class="warning-message" maxlength="500" aria-label="警告メッセージ" rows="1">${escapeHtml(user.warningMessage)}</textarea>
+                      </td>
+                      <td class="col-action">
+                        <button type="button" class="save-penalty">保存</button>
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          `;
         } catch (error) {
           initialized = false;
           usersElement.textContent = '';
@@ -135,10 +273,10 @@
       usersElement.addEventListener('click', async event => {
         const button = event.target.closest('.save-penalty');
         if (!button) return;
-        const card = button.closest('.user-card');
-        const type = card.querySelector('.penalty-type').value;
-        const untilInput = card.querySelector('.penalty-until').value;
-        const warningMessage = card.querySelector('.warning-message').value;
+        const row = button.closest('.user-row');
+        const type = row.querySelector('.penalty-type').value;
+        const untilInput = row.querySelector('.penalty-until').value;
+        const warningMessage = row.querySelector('.warning-message').value;
         if (type === 'temporary' && !untilInput) {
           showStatus('期間限定の場合は解除日時を指定してください。', true);
           return;
@@ -147,7 +285,7 @@
         button.disabled = true;
         showStatus('保存しています…', false);
         try {
-          await window.kosamuraAPI.adminSetUserPenalty(card.dataset.email, {
+          await window.kosamuraAPI.adminSetUserPenalty(row.dataset.email, {
             type,
             until: type === 'temporary' ? new Date(untilInput).toISOString() : '',
             warningMessage

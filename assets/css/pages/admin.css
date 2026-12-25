@@ -82,6 +82,9 @@ th {
   background-color: #C0C0C0;
   font-weight: bold;
   border: 2px outset #C0C0C0;
+  position: sticky;
+  top: 0;
+  z-index: 2;
 }
 
 tr {
@@ -448,14 +451,22 @@ input[type="text"], input[type="password"], select, textarea {
 .admin-table th {
   background-color: #C0C0C0;
   border: 2px outset #C0C0C0;
-  padding: 5px;
+  padding: 6px 8px;
   font-weight: bold;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  white-space: nowrap;
 }
 
 .admin-table td {
   border: 1px solid #808080;
-  padding: 3px 6px;
+  padding: 4px 7px;
   background-color: #FFFFFF;
+}
+
+.admin-table tr:hover td {
+  background-color: #E8F0FE;
 }
 
 .admin-form {
@@ -564,8 +575,10 @@ input[type="text"], input[type="password"], select, textarea {
   border: 2px outset #C0C0C0;
   background-color: #C0C0C0;
   color: #000000;
-  padding: 3px 8px;
+  padding: 4px 10px;
+  min-height: 24px;
   font-size: 11px;
+  font-weight: bold;
   cursor: pointer;
 }
 
@@ -579,9 +592,12 @@ input[type="text"], input[type="password"], select, textarea {
   background: #C00000;
   border: 2px outset #C00000;
   border-radius: 0;
-  padding: 3px 8px;
+  padding: 4px 10px;
+  min-height: 24px;
   font-size: 11px;
+  font-weight: bold;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .del-btn:hover {
@@ -596,9 +612,12 @@ input[type="text"], input[type="password"], select, textarea {
   border: 2px outset #000080;
   border-radius: 0;
   margin-right: 4px;
-  padding: 3px 8px;
+  padding: 4px 10px;
+  min-height: 24px;
   font-size: 11px;
+  font-weight: bold;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .edit-btn:hover {

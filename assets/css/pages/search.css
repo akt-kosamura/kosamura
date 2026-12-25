@@ -1,21 +1,21 @@
 :root {
-  --search-blue: #1769d2;
-  --search-ink: #263445;
-  --search-muted: #68778a;
-  --search-line: #e1e7ef;
+  --search-blue: var(--surface-blue);
+  --search-ink: var(--surface-ink);
+  --search-muted: var(--surface-muted);
+  --search-line: var(--surface-line);
 }
 
 body {
   padding: 0;
-  color: var(--search-ink);
-  background: #f4f6f9;
+  color: var(--surface-ink);
+  background: var(--surface-bg);
 }
 
 #main-content {
-  width: min(1440px, calc(100% - 48px));
+  width: min(1440px, calc(100% - 32px));
   max-width: none;
-  margin: 150px auto 36px;
-  padding: 22px 0 34px;
+  margin: calc(var(--header-height, 60px) + var(--announcement-height, 0px) + 12px) auto 28px;
+  padding: 10px 0 28px;
   box-sizing: border-box;
 }
 
@@ -481,8 +481,8 @@ td.hidden-col {
 
 @media (max-width: 1000px) {
   #main-content {
-    width: calc(100% - 36px);
-    margin-top: 164px;
+    width: calc(100% - 28px);
+    margin-top: calc(var(--header-height, 60px) + var(--announcement-height, 0px) + 12px);
   }
 
   .filter-fields {
@@ -501,23 +501,29 @@ td.hidden-col {
 
 @media (max-width: 600px) {
   #main-content {
-    width: calc(100% - 24px);
-    margin-top: 220px;
-    padding-top: 16px;
+    width: calc(100% - 16px);
+    margin-top: calc(var(--header-height, 60px) + var(--announcement-height, 0px) + 12px);
+    padding-top: 8px;
   }
 
   .filter-section {
-    padding: 16px;
+    padding: 12px;
   }
 
   .filter-fields {
-    grid-template-columns: 1fr;
-    gap: 10px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .filter-group select {
+    height: 36px;
+    font-size: 0.82rem;
   }
 
   .filter-buttons {
     display: grid;
     grid-template-columns: 1fr 1fr;
+    margin-top: 10px;
   }
 
   #btnClearFilters,
@@ -527,11 +533,11 @@ td.hidden-col {
   }
 
   .section-divider {
-    margin: 0 16px;
+    margin: 0 12px;
   }
 
   .controls-section {
-    padding: 14px 16px;
+    padding: 10px 12px;
   }
 
   .controls-left {
@@ -557,12 +563,12 @@ td.hidden-col {
 
   .table-card th,
   .table-card td {
-    padding: 8px;
+    padding: 7px 8px;
     font-size: 0.77rem;
   }
 
   .popup-content {
-    padding: 22px 16px;
+    padding: 20px 14px;
   }
 
   .copyright-note {
@@ -571,15 +577,91 @@ td.hidden-col {
 }
 
 @media (min-width: 1024px) {
+  .combined-section {
+    margin-bottom: 12px;
+  }
+
+  .filter-section {
+    padding: 10px 14px;
+  }
+
+  .filter-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+  }
+
   .filter-fields {
+    flex: 1 1 auto;
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 8px;
   }
 
+  .filter-group {
+    gap: 3px;
+  }
+
+  .filter-group label {
+    font-size: 0.72rem;
+  }
+
   .filter-group select {
-    height: 34px;
+    height: 32px;
+    padding: 3px 7px;
+    font-size: 0.8rem;
+  }
+
+  .filter-buttons {
+    flex: 0 0 auto;
+    margin-top: 0;
+    gap: 6px;
+  }
+
+  #btnClearFilters,
+  #btnRefresh {
+    min-width: 74px;
+    min-height: 32px;
+    padding: 4px 10px;
+    font-size: 0.78rem;
+  }
+
+  .section-divider {
+    margin: 0 14px;
+  }
+
+  .controls-section {
+    padding: 8px 14px;
+  }
+
+  .controls-left label {
+    min-height: 28px;
+    padding: 3px 8px;
+    font-size: 0.74rem;
+  }
+
+  .controls-left select,
+  .controls-right select {
+    height: 28px;
+    padding: 2px 7px;
+    font-size: 0.76rem;
+  }
+
+  .table-card th,
+  .table-card td {
+    padding: 6px 10px;
+    font-size: 0.8rem;
+  }
+
+  .view-link {
     padding: 4px 8px;
-    font-size: 0.84rem;
+    font-size: 0.74rem;
+  }
+
+  .btn-like,
+  .btn-bad {
+    min-width: 46px;
+    padding: 3px 7px;
+    font-size: 0.73rem;
   }
 }

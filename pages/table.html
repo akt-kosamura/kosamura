@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="../assets/css/pages/surface.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css" />
   <style>
-  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; padding-top: 132px; padding-left: 32px; padding-right: 32px; padding-bottom: 1rem; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; padding-bottom: 1rem; }
   .year-block { border:1px solid #e6e6e6; border-radius:8px; margin-bottom:1rem; overflow:hidden; background:#fff; box-shadow:0 2px 10px rgba(0,0,0,0.03); }
     .year-header { background:#f2f4f7; padding:0.6rem 1rem; cursor:pointer; display:flex; justify-content:space-between; align-items:center; }
     .year-content { display:block; padding:0.6rem 0.6rem 1rem 0.6rem; overflow-x: auto; }
@@ -432,12 +432,31 @@
               syncVoteDisplay(badBtn, 'fa-regular fa-thumbs-down', badVal);
             };
 
+            const applyVoteUI = (vote, likesVal, badVal) => {
+              if (vote) localStorage.setItem(voteKey, vote);
+              else localStorage.removeItem(voteKey);
+              likeBtn.classList.toggle('active', vote === 'good');
+              badBtn.classList.toggle('active', vote === 'bad');
+              if (fileObj.source) fileObj.source.userVote = vote;
+              applyCounts(likesVal, badVal);
+            };
+
+            // Optimistic UI: 通信前に両ボタン・カウント・localStorageを即時反映
+            const targetVote = isLike ? 'good' : 'bad';
+            const nextVote = rollbackVote === targetVote ? '' : targetVote;
+            const optLikes = Math.max(
+              0,
+              rollbackLikes + (nextVote === 'good' ? 1 : 0) - (rollbackVote === 'good' ? 1 : 0)
+            );
+            const optBad = Math.max(
+              0,
+              rollbackBad + (nextVote === 'bad' ? 1 : 0) - (rollbackVote === 'bad' ? 1 : 0)
+            );
+            applyVoteUI(nextVote, optLikes, optBad);
+
             try {
               if (isLike) {
                 if (rollbackVote === 'good') {
-                  likeBtn.classList.remove('active');
-                  localStorage.removeItem(voteKey);
-                  applyCounts(Math.max(0, rollbackLikes - 1), rollbackBad);
                   const res = await api.unlike(id);
                   const serverLikes = parseServerCount(res);
                   if (serverLikes === null) throw new Error('評価数の取得結果が不正です');
@@ -445,21 +464,13 @@
                 } else {
                   let currentBad = rollbackBad;
                   if (rollbackVote === 'bad') {
-                    badBtn.classList.remove('active');
-                    localStorage.removeItem(voteKey);
-                    currentBad = Math.max(0, rollbackBad - 1);
-                    applyCounts(rollbackLikes, currentBad);
                     const unbadRes = await api.unbad(id);
                     const parsedBad = parseServerCount(unbadRes);
                     if (parsedBad === null) throw new Error('評価数の取得結果が不正です');
                     currentBad = parsedBad;
                     rollbackVote = '';
                     rollbackBad = currentBad;
-                    applyCounts(rollbackLikes, currentBad);
                   }
-                  likeBtn.classList.add('active');
-                  localStorage.setItem(voteKey, 'good');
-                  applyCounts(rollbackLikes + 1, currentBad);
                   const likeRes = await api.like(id);
                   const serverLikes = parseServerCount(likeRes);
                   if (serverLikes === null) throw new Error('評価数の取得結果が不正です');
@@ -467,9 +478,6 @@
                 }
               } else {
                 if (rollbackVote === 'bad') {
-                  badBtn.classList.remove('active');
-                  localStorage.removeItem(voteKey);
-                  applyCounts(rollbackLikes, Math.max(0, rollbackBad - 1));
                   const res = await api.unbad(id);
                   const serverBad = parseServerCount(res);
                   if (serverBad === null) throw new Error('評価数の取得結果が不正です');
@@ -477,36 +485,21 @@
                 } else {
                   let currentLikes = rollbackLikes;
                   if (rollbackVote === 'good') {
-                    likeBtn.classList.remove('active');
-                    localStorage.removeItem(voteKey);
-                    currentLikes = Math.max(0, rollbackLikes - 1);
-                    applyCounts(currentLikes, rollbackBad);
                     const unlikeRes = await api.unlike(id);
                     const parsedLikes = parseServerCount(unlikeRes);
                     if (parsedLikes === null) throw new Error('評価数の取得結果が不正です');
                     currentLikes = parsedLikes;
                     rollbackVote = '';
                     rollbackLikes = currentLikes;
-                    applyCounts(currentLikes, rollbackBad);
                   }
-                  badBtn.classList.add('active');
-                  localStorage.setItem(voteKey, 'bad');
-                  applyCounts(currentLikes, rollbackBad + 1);
                   const badRes = await api.bad(id);
                   const serverBad = parseServerCount(badRes);
                   if (serverBad === null) throw new Error('評価数の取得結果が不正です');
                   applyCounts(currentLikes, serverBad);
                 }
               }
-              if (fileObj.source) {
-                fileObj.source.userVote = localStorage.getItem(voteKey) || '';
-              }
             } catch (e) {
-              if (rollbackVote) localStorage.setItem(voteKey, rollbackVote);
-              else localStorage.removeItem(voteKey);
-              likeBtn.classList.toggle('active', rollbackVote === 'good');
-              badBtn.classList.toggle('active', rollbackVote === 'bad');
-              applyCounts(rollbackLikes, rollbackBad);
+              applyVoteUI(rollbackVote, rollbackLikes, rollbackBad);
               console.error('vote failed', e);
               alert('評価の送信に失敗しました。再試行してください。');
             } finally {

@@ -151,7 +151,7 @@
                 <label><input type="radio" name="contentType" value="解答/解説のみ">解答/解説のみ</label>
               </td>
             </tr>
-            <tr>
+            <tr class="form-row-wide">
               <td>コメント</td>
               <td>
                 <textarea id="comment" placeholder="コメントを入力" style="font-size:0.95rem;"></textarea>
@@ -160,12 +160,12 @@
             </tr>
           </table>
           <!-- Step1からファイル追加へ進むボタン（重複チェックを行う） -->
-          <button type="button" id="goToFilesBtn" class="upload-btn" style="margin-top:1.2em; margin-right:0.6em;">ファイル追加へ</button>
+          <button type="button" id="goToFilesBtn" class="upload-btn">ファイル追加へ</button>
         </form>
         <p class="desc" style="margin-top:0.8em;">※同じ内容が既に登録されている場合は確認が表示されます。</p>
       </div>
     </div>
-    <div class="card" id="step2Card" style="margin-top:2.5rem;">
+    <div class="card" id="step2Card">
       <div class="card-title" id="step2Title">
         <span class="step-label">Step2 ファイル追加・編集</span>
         <button type="button" class="back-btn" id="backToStep1Btn">情報入力に戻る</button>
@@ -192,7 +192,7 @@
             <div>現在のファイル名やタグ情報は一切アップロードされないのでご安心ください。</div>
           </div>
           <ul id="fileList" style="min-height: 4.5em; transition: min-height 0.3s;"></ul>
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.2em; gap: 1em; flex-wrap: wrap;">
+          <div class="upload-toolbar">
             <button type="button" id="reverseOrderBtn" style="padding: 0.5em 1.2em; border-radius: 8px; border: 1px solid #0071e3; background: #fff; color: #0071e3; font-weight: bold; cursor: pointer;">順序を逆にする</button>
             <label style="display: flex; align-items: center; gap: 0.5em; font-size: 1em; position: relative;">
               <input type="checkbox" id="colorUploadCheckbox"> 画像をカラーでアップロード(非推奨)
@@ -201,7 +201,7 @@
             </label>
           </div>
           <!-- upload trigger -->
-          <button type="button" id="startUploadBtn" class="upload-btn" style="margin-left:0.6em;">アップロード</button>
+          <button type="button" id="startUploadBtn" class="upload-btn">アップロード</button>
           <div id="uploadInfo" style="margin-top:0.8em; margin-bottom:0.7em; color:#555; font-size:0.92em; text-align:center;">
             アップロード後に報酬フリー時間・チケットを獲得できます。
           </div>
@@ -718,7 +718,224 @@
     const fileList     = document.getElementById('fileList');
     const message      = document.getElementById('message');
     let files = [], sorter, mergedPdfBlob = null;
+    // Fileオブジェクトとカラー設定をキーにした変換済みJPEGキャッシュ
+    const convertedImageCache = new WeakMap();
+    // createPreviewImage() 失敗時のフォールバック ObjectURL 管理（リーク防止）
+    const fallbackObjectUrls = new Map();
+    // FileごとのDOM要素キャッシュ（並び替え・削除時に再生成・再変換しない）
+    const fileItemElements = new Map();
     const pdfIconSVG = `<svg viewBox="0 0 24 24" fill="#D32F2F" xmlns="http://www.w3.org/2000/svg"><path d="M4 2h16c1.1 0 2 .9 2 2v16c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2z"/><text x="12" y="16" text-anchor="middle" font-size="8" fill="#FFF" font-family="Arial">PDF</text></svg>`;
+
+    function isColorUploadEnabled() {
+      const cb = document.getElementById('colorUploadCheckbox');
+      return Boolean(cb && cb.checked);
+    }
+
+    function revokeFallbackUrl(file) {
+      const url = fallbackObjectUrls.get(file);
+      if (url) {
+        URL.revokeObjectURL(url);
+        fallbackObjectUrls.delete(file);
+      }
+    }
+
+    function revokeAllFallbackUrls() {
+      fallbackObjectUrls.forEach(url => URL.revokeObjectURL(url));
+      fallbackObjectUrls.clear();
+    }
+
+    // Canvas変換済みJPEG（DataURL + ArrayBuffer）をキャッシュ付きで取得
+    function getConvertedImage(file, useColor) {
+      const colorKey = Boolean(useColor);
+      let perFile = convertedImageCache.get(file);
+      if (!perFile) {
+        perFile = new Map();
+        convertedImageCache.set(file, perFile);
+      }
+      if (perFile.has(colorKey)) {
+        return perFile.get(colorKey);
+      }
+      const promise = new Promise((resolve, reject) => {
+        const img = new Image();
+        const objUrl = URL.createObjectURL(file);
+        img.onload = () => {
+          URL.revokeObjectURL(objUrl);
+          try {
+            const MAX_IMG_SIZE = 1200;
+            const scale = Math.min(MAX_IMG_SIZE / img.width, MAX_IMG_SIZE / img.height, 1);
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            if (!colorKey) {
+              const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+              const data = imageData.data;
+              for (let i = 0; i < data.length; i += 4) {
+                const avg = (data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114) | 0;
+                data[i] = data[i + 1] = data[i + 2] = avg;
+              }
+              ctx.putImageData(imageData, 0, 0);
+            }
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+            const bytesPromise = fetch(dataUrl).then(res => res.arrayBuffer());
+            resolve({ dataUrl, bytesPromise });
+          } catch (error) {
+            perFile.delete(colorKey);
+            reject(error);
+          }
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(objUrl);
+          perFile.delete(colorKey);
+          reject(new Error(`画像の読み込みに失敗しました（非対応形式または破損ファイル）: ${file.name || ''}`));
+        };
+        img.src = objUrl;
+      });
+      perFile.set(colorKey, promise);
+      return promise;
+    }
+
+    async function createPreviewImage(file, useColor = isColorUploadEnabled()) {
+      const converted = await getConvertedImage(file, useColor);
+      return converted.dataUrl;
+    }
+
+    function updateFileNumbers() {
+      const items = fileList.querySelectorAll('.file-item');
+      items.forEach((li, idx) => {
+        li.dataset.index = String(idx);
+        const num = li.querySelector('.file-number');
+        if (num) num.textContent = String(idx + 1);
+      });
+      fileList.style.minHeight = files.length === 0 ? '4.5em' : '0';
+    }
+
+    function loadThumbnail(img, file) {
+      const reqColor = isColorUploadEnabled();
+      img.dataset.colorMode = String(reqColor);
+      createPreviewImage(file, reqColor).then(previewSrc => {
+        if (!img.isConnected || img.dataset.colorMode !== String(reqColor)) return;
+        revokeFallbackUrl(file);
+        img.src = previewSrc;
+        img.onclick = () => showPreview(previewSrc, file.name);
+      }).catch(() => {
+        if (!img.isConnected || img.dataset.colorMode !== String(reqColor)) return;
+        let fallbackUrl = fallbackObjectUrls.get(file);
+        if (!fallbackUrl) {
+          fallbackUrl = URL.createObjectURL(file);
+          fallbackObjectUrls.set(file, fallbackUrl);
+        }
+        img.src = fallbackUrl;
+        img.onclick = () => showPreview(fallbackUrl, file.name);
+      });
+    }
+
+    function createFileListItem(f) {
+      const li = document.createElement('li');
+      li.className = 'file-item';
+      li._file = f;
+      const handle = document.createElement('span');
+      handle.className = 'handle';
+      handle.textContent = '≡';
+      li.append(handle);
+      const num = document.createElement('div');
+      num.className = 'file-number';
+      li.append(num);
+      const iconWrap = document.createElement('div');
+      iconWrap.className = 'file-icon';
+      if (isPdfFile(f)) {
+        iconWrap.innerHTML = pdfIconSVG;
+      } else {
+        const img = document.createElement('img');
+        loadThumbnail(img, f);
+        iconWrap.append(img);
+      }
+      li.append(iconWrap);
+      const nameDiv = document.createElement('div');
+      nameDiv.className = 'file-name';
+      nameDiv.textContent = f.name;
+      li.append(nameDiv);
+      const rm = document.createElement('button');
+      rm.type = 'button';
+      rm.className = 'remove-btn';
+      rm.textContent = '×';
+      rm.onclick = () => removeFile(f);
+      li.append(rm);
+      return li;
+    }
+
+    function ensureSorter() {
+      if (sorter) return;
+      sorter = Sortable.create(fileList, {
+        animation: 150,
+        handle: '.handle',
+        touchStartThreshold: 0,
+        fallbackOnBody: true,
+        forceFallback: false,
+        onEnd: function(evt) {
+          if (evt.oldIndex !== evt.newIndex) {
+            const item = files.splice(evt.oldIndex, 1)[0];
+            files.splice(evt.newIndex, 0, item);
+            updateFileNumbers();
+          }
+        }
+      });
+    }
+
+    function removeFile(targetFile) {
+      const idx = files.indexOf(targetFile);
+      if (idx >= 0) files.splice(idx, 1);
+      const li = fileItemElements.get(targetFile);
+      if (li && li.parentNode) li.parentNode.removeChild(li);
+      fileItemElements.delete(targetFile);
+      revokeFallbackUrl(targetFile);
+      fileInput.value = '';
+      updateFileBtnLabel();
+      updateFileNumbers();
+    }
+
+    function appendFileItem(f) {
+      const li = createFileListItem(f);
+      fileItemElements.set(f, li);
+      fileList.append(li);
+      updateFileNumbers();
+      ensureSorter();
+    }
+
+    function reorderFileListDom() {
+      const frag = document.createDocumentFragment();
+      files.forEach(f => {
+        let li = fileItemElements.get(f);
+        if (!li) {
+          li = createFileListItem(f);
+          fileItemElements.set(f, li);
+        }
+        frag.appendChild(li);
+      });
+      fileList.appendChild(frag);
+      updateFileNumbers();
+      ensureSorter();
+    }
+
+    function refreshFileThumbnails() {
+      files.forEach(f => {
+        if (isPdfFile(f)) return;
+        const li = fileItemElements.get(f);
+        const img = li && li.querySelector('.file-icon img');
+        if (img) loadThumbnail(img, f);
+      });
+    }
+
+    function clearFileList() {
+      files = [];
+      revokeAllFallbackUrls();
+      fileItemElements.clear();
+      fileList.innerHTML = '';
+      updateFileNumbers();
+    }
 
     // ファイル追加ボックスのクリック・ドラッグ&ドロップ
     const customFileBtn = document.getElementById('customFileBtn');
@@ -740,11 +957,11 @@
       for (const f of e.target.files) {
         if (!files.some(x => x.name === f.name && x.lastModified === f.lastModified)) {
           files.push(f);
+          appendFileItem(f);
         }
       }
       fileInput.value = '';
       updateFileBtnLabel();
-      renderFileList();
     });
     // ドラッグ＆ドロップ対応
     fileDropArea.addEventListener('dragover', e => {
@@ -761,10 +978,10 @@
       for (const f of e.dataTransfer.files) {
         if (!files.some(x => x.name === f.name && x.lastModified === f.lastModified)) {
           files.push(f);
+          appendFileItem(f);
         }
       }
       updateFileBtnLabel();
-      renderFileList();
     });
     function updateFileBtnLabel() {
       if (files.length === 0) {
@@ -775,98 +992,16 @@
         fileBtnLabel.textContent = 'ファイルをさらに追加する';
       }
     }
-    // ファイルリスト表示・並び替え・削除・プレビュー
+    // ファイルリスト表示（既存DOMノードを再利用して高速化）
     function renderFileList() {
-      fileList.innerHTML = '';
-      files.forEach((f, i) => {
-        const li = document.createElement('li'); li.className = 'file-item'; li.dataset.index = i;
-        const handle = document.createElement('span'); handle.className = 'handle'; handle.textContent = '≡'; li.append(handle);
-        const num = document.createElement('div'); num.className = 'file-number'; num.textContent = i + 1; li.append(num);
-        const iconWrap = document.createElement('div'); iconWrap.className = 'file-icon';
-        if (isPdfFile(f)) iconWrap.innerHTML = '<svg viewBox="0 0 24 24" fill="#D32F2F" xmlns="http://www.w3.org/2000/svg"><path d="M4 2h16c1.1 0 2 .9 2 2v16c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2z"/><text x="12" y="16" text-anchor="middle" font-size="8" fill="#FFF" font-family="Arial">PDF</text></svg>';
-        else {
-          const img = document.createElement('img');
-          createPreviewImage(f).then(previewSrc => {
-            img.src = previewSrc;
-            img.onclick = () => showPreview(previewSrc, f.name);
-          }).catch(() => {
-            img.src = URL.createObjectURL(f);
-            img.onclick = () => showPreview(img.src, f.name);
-          });
-          iconWrap.append(img);
-        }
-        li.append(iconWrap);
-        const nameDiv = document.createElement('div'); nameDiv.className = 'file-name'; nameDiv.textContent = f.name; li.append(nameDiv);
-        const rm = document.createElement('button'); rm.type = 'button'; rm.className = 'remove-btn'; rm.textContent = '×';
-        rm.onclick = () => { files.splice(i, 1); fileInput.value = ''; updateFileBtnLabel(); renderFileList(); };
-        li.append(rm);
-        fileList.append(li);
-      });
       if (files.length === 0) {
-        fileList.style.minHeight = '4.5em';
-      } else {
-        fileList.style.minHeight = '0';
+        fileList.innerHTML = '';
+        fileItemElements.clear();
+        revokeAllFallbackUrls();
+        updateFileNumbers();
+        return;
       }
-      if (sorter) sorter.destroy();
-      sorter = Sortable.create(fileList, {
-        animation: 150,
-        handle: '.handle',
-        touchStartThreshold: 0,
-        fallbackOnBody: true,
-        forceFallback: false,
-        onEnd: function(evt) {
-          if (evt.oldIndex !== evt.newIndex) {
-            const item = files.splice(evt.oldIndex, 1)[0];
-            files.splice(evt.newIndex, 0, item);
-            renderFileList();
-          }
-        }
-      });
-    }
-    
-    // プレビュー用画像生成（実際のアップロード処理と同じ画質）
-    async function createPreviewImage(file) {
-      return new Promise((resolve, reject) => {
-        const img = new Image();
-        const objUrl = URL.createObjectURL(file);
-        img.onload = () => {
-          URL.revokeObjectURL(objUrl);
-          try {
-            const MAX_IMG_SIZE = 1200;
-            let scale = Math.min(MAX_IMG_SIZE / img.width, MAX_IMG_SIZE / img.height, 1);
-            const canvas = document.createElement('canvas');
-            canvas.width = Math.round(img.width * scale);
-            canvas.height = Math.round(img.height * scale);
-            const ctx = canvas.getContext('2d');
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-            const colorUploadCheckbox = document.getElementById('colorUploadCheckbox');
-            if (colorUploadCheckbox && colorUploadCheckbox.checked) {
-              ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-              const previewSrc = canvas.toDataURL('image/jpeg', 0.8);
-              resolve(previewSrc);
-            } else {
-              ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-              const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-              const data = imageData.data;
-              for (let i = 0; i < data.length; i += 4) {
-                const avg = (data[i] * 0.299 + data[i+1] * 0.587 + data[i+2] * 0.114) | 0;
-                data[i] = data[i+1] = data[i+2] = avg;
-              }
-              ctx.putImageData(imageData, 0, 0);
-              const previewSrc = canvas.toDataURL('image/jpeg', 0.8);
-              resolve(previewSrc);
-            }
-          } catch (error) {
-            reject(error);
-          }
-        };
-        img.onerror = (err) => {
-          URL.revokeObjectURL(objUrl);
-          reject(err);
-        };
-        img.src = objUrl;
-      });
+      reorderFileListDom();
     }
     
     // プレビュー
@@ -961,7 +1096,9 @@
 
         let data = [];
         try {
-          data = await kosamuraAPI.getData();
+          data = typeof kosamuraAPI.getDataCached === 'function'
+            ? await kosamuraAPI.getDataCached()
+            : await kosamuraAPI.getData();
         } catch (e) {
           console.error('getData error', e);
           return {ok:true, chosenContent: userContent};
@@ -1161,7 +1298,7 @@
       const colorUploadCheckbox = document.getElementById('colorUploadCheckbox');
       reverseOrderBtn.addEventListener('click', () => {
         files.reverse();
-        renderFileList();
+        reorderFileListDom();
       });
 
       const colorHelp = document.getElementById('colorHelp');
@@ -1216,41 +1353,9 @@
               const buf = await f.arrayBuffer(), donor = await PDFDocument.load(buf);
               (await pdfDoc.copyPages(donor, donor.getPageIndices())).forEach(p => pdfDoc.addPage(p));
             } else {
-              let imgData;
-              const img = new Image();
-              const objUrl = URL.createObjectURL(f);
-              try {
-                await new Promise((res, rej) => {
-                  img.onload = res;
-                  img.onerror = () => rej(new Error(`画像の読み込みに失敗しました（非対応形式または破損ファイル）: ${f.name || ''}`));
-                  img.src = objUrl;
-                });
-              } finally {
-                URL.revokeObjectURL(objUrl);
-              }
-              const MAX_IMG_SIZE = 1200;
-              let scale = Math.min(MAX_IMG_SIZE / img.width, MAX_IMG_SIZE / img.height, 1);
-              const canvas = document.createElement('canvas');
-              canvas.width = Math.round(img.width * scale);
-              canvas.height = Math.round(img.height * scale);
-              const ctx = canvas.getContext('2d');
-              ctx.fillStyle = '#ffffff';
-              ctx.fillRect(0, 0, canvas.width, canvas.height);
-              if (colorUploadCheckbox.checked) {
-                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-                imgData = canvas.toDataURL('image/jpeg', 0.8);
-              } else {
-                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-                const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-                const data = imageData.data;
-                for (let i = 0; i < data.length; i += 4) {
-                  const avg = (data[i] * 0.299 + data[i+1] * 0.587 + data[i+2] * 0.114) | 0;
-                  data[i] = data[i+1] = data[i+2] = avg;
-                }
-                ctx.putImageData(imageData, 0, 0);
-                imgData = canvas.toDataURL('image/jpeg', 0.8);
-              }
-              const imgBytes = await (await fetch(imgData)).arrayBuffer();
+              // プレビュー生成時の変換キャッシュを再利用し、二重変換を回避
+              const converted = await getConvertedImage(f, colorUploadCheckbox.checked);
+              const imgBytes = await converted.bytesPromise;
               const pdfImg = await pdfDoc.embedJpg(imgBytes);
               const [w, h] = [595.28, 841.89];
               const page = pdfDoc.addPage([w, h]);
@@ -1344,6 +1449,11 @@
             afterBtns.style.display = 'block';
             fileViewLink.style.display = 'inline-block';
             
+            // アップロード完了時は重複チェック用キャッシュを破棄
+            if (typeof kosamuraAPI.invalidateDataCache === 'function') {
+              kosamuraAPI.invalidateDataCache();
+            }
+
             // 自動1時間付与・選択ダイアログを廃止し、直接3枚カード報酬ゲームを開始
             try { showCardGameModal(rewardToken); } catch(e){ console.error('card game show error', e); }
           } catch (error) {
@@ -1366,9 +1476,8 @@
       // 続けてアップロードボタンでリセット
       continueBtn.addEventListener('click', () => {
         metaForm.reset();
-        files = [];
+        clearFileList();
         fileInput.value = '';
-        renderFileList();
         updateFileBtnLabel();
         
         const colorUploadCheckbox = document.getElementById('colorUploadCheckbox');
@@ -1479,7 +1588,7 @@
       const colorUploadCheckbox = document.getElementById('colorUploadCheckbox');
       if (colorUploadCheckbox) {
         colorUploadCheckbox.addEventListener('change', () => {
-          renderFileList();
+          refreshFileThumbnails();
         });
       }
       

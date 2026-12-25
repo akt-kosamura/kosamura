@@ -28,8 +28,13 @@ body {
 }
 /* ===== 共通変数 ===== */
 :root {
+  /* Brand & semantic colors */
   --primary-color: #0071e3;
   --primary-hover: #0051a3;
+  --brand-blue: #1769d2;
+  --brand-blue-dark: #0e4fa9;
+  --accent: #0071e3;
+  --accent-hover: #005bb5;
   --secondary-color: #6c757d;
   --success-color: #28a745;
   --danger-color: #dc3545;
@@ -38,6 +43,7 @@ body {
   --light-color: #f8f9fa;
   --dark-color: #343a40;
   --white: #ffffff;
+  --gray-50: #fafbfd;
   --gray-100: #f8f9fa;
   --gray-200: #e9ecef;
   --gray-300: #dee2e6;
@@ -47,10 +53,36 @@ body {
   --gray-700: #495057;
   --gray-800: #343a40;
   --gray-900: #212529;
-  --accent: #0071e3;
+
+  /* Surface tokens (shared across pages) */
+  --surface-bg: #f4f6f9;
+  --surface-card: #ffffff;
+  --surface-blue: var(--brand-blue);
+  --surface-ink: #263445;
+  --surface-muted: #68778a;
+  --surface-line: #e1e7ef;
+  --surface-line-subtle: #edf0f5;
+
+  /* Spacing & shape tokens */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
   --border-radius: 8px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 14px;
   --box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  --shadow-card: 0 5px 18px rgba(28, 48, 73, 0.04);
   --transition: all 0.3s ease;
+
+  /* Layout offsets (updated dynamically by header.js) */
+  --header-height: 60px;
+  --announcement-height: 0px;
+
   /* table / page shared tonal settings */
   --table-header-bg: #4b5563;
   --table-left-col-bg: #4b5563;
@@ -259,8 +291,8 @@ body {
 /* ===== メインコンテンツ共通スタイル ===== */
 main {
   max-width: 1200px;
-  margin: 136px auto 0; /* ヘッダー + お知らせバー分の余白を確保 */
-  padding: 2rem 20px;
+  margin: calc(var(--header-height, 60px) + var(--announcement-height, 0px) + 12px) auto 0;
+  padding: 1.25rem 16px;
   min-height: auto;
 }
 
@@ -610,48 +642,27 @@ table.collection td:first-child {
 }
 
 /* popup common styles (shared with search/table) */
-.popup-overlay { position: fixed; left:0; top:0; right:0; bottom:0; display:flex; align-items:center; justify-content:center; z-index:5000; background: rgba(0,0,0,0.45); }
-.popup-content { background:#fff; padding:1rem; border-radius:10px; max-width:720px; width:94%; box-shadow:0 10px 40px rgba(0,0,0,0.25); }
-.popup-content .popup-close { float:right; border:0; background:transparent; font-size:1.4rem; }
-.popup-content h2 { margin:0 0 0.6rem 0; font-size:1.05rem; }
-.countdown-text { font-size:1.6rem; text-align:center; }
-.ad-video { background:#000; border-radius:8px; overflow:hidden; padding:0.4rem; margin-bottom:0.6rem; }
-
-/* ===== アニメーション ===== */
-@keyframes fadeIn {
-  from { opacity: 0; transform: translateY(20px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-.fade-in {
-  animation: fadeIn 0.5s ease-out;
-}
-
-/* Ensure popup styles apply on all viewports (desktop + mobile) */
 .popup-overlay {
   position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: rgba(0,0,0,0.45);
+  inset: 0;
   display: flex;
-  justify-content: center;
   align-items: center;
+  justify-content: center;
   z-index: 6000;
   padding: 20px;
   box-sizing: border-box;
+  background: rgba(0, 0, 0, 0.45);
 }
 .popup-content {
-  background: #fff;
-  border-radius: 12px;
+  background: var(--white);
+  border-radius: var(--radius-lg);
   padding: 1rem 1.2rem;
   width: 100%;
   max-width: 900px;
   max-height: 90vh;
   overflow: auto;
   position: relative;
-  box-shadow: 0 10px 40px rgba(0,0,0,0.25);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25);
 }
 .popup-content .popup-close {
   position: absolute;
@@ -664,7 +675,17 @@ table.collection td:first-child {
 }
 .popup-content h2, .popup-content h3 { margin: 0 0 0.6rem 0; font-size: 1.05rem; }
 .countdown-text { font-size: 1.6rem; text-align: center; }
-.ad-video { background: #000; border-radius: 8px; overflow: hidden; padding: 0.4rem; margin-bottom: 0.6rem; }
+.ad-video { background: #000; border-radius: var(--border-radius); overflow: hidden; padding: 0.4rem; margin-bottom: 0.6rem; }
+
+/* ===== アニメーション ===== */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.fade-in {
+  animation: fadeIn 0.5s ease-out;
+}
 
 /* ===== ローディング ===== */
 .loading {

@@ -103,25 +103,59 @@
     return { timer: Math.max(0, timer), ticket: Math.max(0, ticket) };
   }
 
-  window.getRewardState = readRewardSnapshot;
+  let cachedReward = readRewardSnapshot();
+  let lastRenderedKey = '';
+  let rewardTimerId = null;
 
-  window.isInFreeMode = function () {
-    const freeModeEnd = readRewardSnapshot().timer;
-    if (!freeModeEnd) return false;
-    return Date.now() < freeModeEnd;
-  };
+  function clearRewardTimer() {
+    if (rewardTimerId !== null) {
+      window.clearTimeout(rewardTimerId);
+      rewardTimerId = null;
+    }
+  }
 
-  window.updateFreeModeStatus = function () {
+  function scheduleRewardTick(remaining) {
+    clearRewardTimer();
+    if (remaining <= 0) return;
+    // 1分未満は1秒更新、1分以上は次の分境界に合わせて省力更新（最大60秒）
+    let delay;
+    if (remaining <= 60 * 1000) {
+      delay = 1000;
+    } else {
+      const remIntoMinute = remaining % (60 * 1000);
+      delay = Math.min(60 * 1000, Math.max(1000, remIntoMinute + 50));
+    }
+    rewardTimerId = window.setTimeout(() => {
+      renderFreeModeStatus(false);
+    }, delay);
+  }
+
+  function renderFreeModeStatus(refreshFromStorage, nextReward) {
+    if (nextReward && typeof nextReward === 'object') {
+      cachedReward = {
+        timer: Math.max(0, Math.floor(Number(nextReward.timer) || 0)),
+        ticket: Math.max(0, Math.floor(Number(nextReward.ticket) || 0))
+      };
+    } else if (refreshFromStorage) {
+      cachedReward = readRewardSnapshot();
+    }
+
     const status = document.getElementById('freeModeStatus');
-    if (!status) return;
+    const remaining = Math.max(0, cachedReward.timer - Date.now());
+    if (!status) {
+      scheduleRewardTick(remaining);
+      return;
+    }
 
-    const reward = readRewardSnapshot();
-    const tickets = reward.ticket;
-    const freeModeEnd = reward.timer;
-    const remaining = Math.max(0, freeModeEnd - Date.now());
+    const tickets = cachedReward.ticket;
     if (remaining <= 0 && tickets <= 0) {
-      status.textContent = '問題アップで待ち時間ゼロ';
-      status.className = 'free-mode-status ad';
+      const key = 'ad';
+      if (lastRenderedKey !== key) {
+        lastRenderedKey = key;
+        status.textContent = '問題アップで待ち時間ゼロ';
+        status.className = 'free-mode-status ad';
+      }
+      clearRewardTimer();
       return;
     }
 
@@ -134,12 +168,40 @@
         timeText = `${totalMinutes}分`;
       }
     }
-    status.innerHTML = `フリー <i class="fa-solid fa-clock" style="margin:0 6px; color:#28a745"></i><span style="margin-left:1px;">${timeText}</span> <span style="margin-left:8px;"><i class="fa-solid fa-ticket" style="color:#28a745"></i> ${tickets}</span>`;
-    status.className = 'free-mode-status free';
+    const key = `free:${timeText}:${tickets}`;
+    if (lastRenderedKey !== key) {
+      lastRenderedKey = key;
+      status.innerHTML = `フリー <i class="fa-solid fa-clock" style="margin:0 6px; color:#28a745"></i><span style="margin-left:1px;">${timeText}</span> <span style="margin-left:8px;"><i class="fa-solid fa-ticket" style="color:#28a745"></i> ${tickets}</span>`;
+      status.className = 'free-mode-status free';
+    }
+    scheduleRewardTick(remaining);
+  }
+
+  window.getRewardState = function () {
+    return { timer: cachedReward.timer, ticket: cachedReward.ticket };
   };
 
-  window.updateFreeModeStatus();
-  window.setInterval(window.updateFreeModeStatus, 1000);
+  window.setRewardState = function (nextReward) {
+    renderFreeModeStatus(false, nextReward);
+  };
+
+  window.isInFreeMode = function () {
+    const freeModeEnd = cachedReward.timer;
+    if (!freeModeEnd) return false;
+    return Date.now() < freeModeEnd;
+  };
+
+  window.updateFreeModeStatus = function (nextReward) {
+    renderFreeModeStatus(!nextReward, nextReward);
+  };
+
+  window.addEventListener('storage', (e) => {
+    if (e.key === 'freeModeEnd' || e.key === 'viewTickets' || e.key === 'kosamura_user_profile') {
+      renderFreeModeStatus(true);
+    }
+  });
+
+  renderFreeModeStatus(false);
 
   function syncHeaderOffsets() {
     const h = header.offsetHeight || 0;
@@ -161,7 +223,12 @@
     const token = localStorage.getItem('kosamura_session_token');
     if (!token) return;
     const trySync = () => {
+      // auth.js が読み込まれているページでは auth.js 側で1回のみ同期する
+      if (window.__kosamuraAuthManagesRewardSync || window.__kosamuraRewardSyncedOnLoad) {
+        return true;
+      }
       if (window.kosamuraAPI && typeof window.kosamuraAPI.getRewardStatus === 'function') {
+        window.__kosamuraRewardSyncedOnLoad = true;
         window.kosamuraAPI.getRewardStatus().catch(() => {});
         return true;
       }
