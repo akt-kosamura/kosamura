@@ -895,41 +895,37 @@ input[type="radio"]:focus {
     padding-bottom: 0;
   }
 
-  /* Step1フォームの2列コンパクトグリッド（縦のStep1→Step2動線は維持） */
+  /* Step1フォームはPCでも1列でゆったり表示する */
   body.upload-page .upload-grid .form-table {
-    display: block;
+    display: table;
     width: 100%;
+    border-collapse: collapse;
   }
 
   body.upload-page .upload-grid .form-table tbody {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px 24px;
+    display: table-row-group;
     width: 100%;
   }
 
   body.upload-page .upload-grid .form-table tr {
-    display: grid;
-    grid-template-columns: 76px minmax(0, 1fr);
-    align-items: start;
-    gap: 8px;
-  }
-
-  body.upload-page .upload-grid .form-table tr.form-row-wide {
-    grid-column: 1 / -1;
+    display: table-row;
   }
 
   body.upload-page .upload-grid .form-table td {
-    padding: 2px 0;
+    display: table-cell;
+    padding: 10px 8px;
+    vertical-align: top;
     width: auto;
     min-width: 0;
     max-width: none;
   }
 
   body.upload-page .upload-grid .form-table td:first-child {
-    padding-top: 6px;
-    padding-right: 0;
-    font-size: 0.88rem;
+    width: 130px;
+    padding-top: 14px;
+    padding-right: 16px;
+    font-size: 0.94rem;
+    white-space: nowrap;
   }
 
   body.upload-page .upload-grid select {
