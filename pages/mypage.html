@@ -31,23 +31,23 @@
 
     body.mypage-page {
       margin: 0;
-      padding: 0 20px 48px;
-      background: var(--mp-bg);
+      padding: 0 24px 56px;
+      background: #f1f5f9;
       color: var(--mp-text);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
       line-height: 1.6;
     }
 
     #main-content.mypage-container {
-      width: min(100%, 1040px);
-      margin: calc(var(--header-height, 60px) + var(--announcement-height, 0px) + 12px) auto 0;
-      padding: 12px 0 24px;
+      width: min(100%, 1140px);
+      margin: calc(var(--header-height, 60px) + var(--announcement-height, 0px) + 20px) auto 0;
+      padding: 0 0 24px;
     }
 
     #main-content.mypage-container .mypage-layout {
       display: grid;
-      grid-template-columns: 220px minmax(0, 1fr);
-      gap: 20px;
+      grid-template-columns: 240px minmax(0, 1fr);
+      gap: 24px;
       align-items: start;
     }
 
@@ -55,12 +55,13 @@
       display: flex;
       flex-direction: column;
       gap: 6px;
-      padding: 12px;
+      padding: 14px;
       background: var(--mp-surface);
       border: 1px solid var(--mp-line);
-      border-radius: 10px;
+      border-radius: 14px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
       position: sticky;
-      top: 136px;
+      top: calc(var(--header-height, 60px) + var(--announcement-height, 0px) + 20px);
     }
 
     #main-content.mypage-container .mypage-nav-btn {
@@ -68,16 +69,17 @@
       align-items: center;
       gap: 10px;
       width: 100%;
-      min-height: 40px;
-      padding: 9px 12px;
+      min-height: 44px;
+      padding: 10px 14px;
       border: 1px solid transparent;
-      border-radius: 8px;
+      border-radius: 10px;
       background: transparent;
       color: var(--mp-text);
-      font-size: 0.92rem;
+      font-size: 0.94rem;
       font-weight: 600;
       text-align: left;
       cursor: pointer;
+      transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
     }
 
     #main-content.mypage-container .mypage-nav-btn:hover {
@@ -111,17 +113,18 @@
 
     #main-content.mypage-container section {
       margin: 0;
-      padding: 24px;
+      padding: 28px;
       border: 1px solid var(--mp-line);
-      border-radius: 10px;
+      border-radius: 14px;
       background: var(--mp-surface);
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
     }
 
     #main-content.mypage-container section h2 {
-      margin: 0 0 16px;
-      padding-bottom: 10px;
+      margin: 0 0 18px;
+      padding-bottom: 12px;
       border-bottom: 1px solid var(--mp-line-subtle);
-      font-size: 1.08rem;
+      font-size: 1.12rem;
       font-weight: 700;
       color: var(--mp-text);
       text-align: left;
@@ -307,10 +310,16 @@
     }
 
     #main-content.mypage-container .post-card {
-      padding: 16px 18px;
+      padding: 18px 20px;
       border: 1px solid var(--mp-line);
-      border-radius: 8px;
+      border-radius: 12px;
       background: #ffffff;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    #main-content.mypage-container .post-card:hover {
+      border-color: #cbd5e1;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
     }
 
     #main-content.mypage-container .post-card h3 {

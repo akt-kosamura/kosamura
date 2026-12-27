@@ -36,12 +36,12 @@ h1 {
 }
 .card {
   background: var(--bg-card);
-  border-radius: 12px;
-  box-shadow: 0 4px 16px rgba(0,0,0,0.1);
-  max-width: 800px;
+  border-radius: 14px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+  max-width: 880px;
   width: 100%;
-  margin: 0 auto 10px auto;
-  padding: 20px 40px 20px 40px;
+  margin: 0 auto 14px auto;
+  padding: 20px 28px;
   transition: box-shadow var(--transition), padding 0.3s ease;
   box-sizing: border-box;
   word-break: break-word;
@@ -49,13 +49,13 @@ h1 {
 }
 
 .card.card-closed {
-  padding: 16px 40px 16px 40px;
+  padding: 14px 28px;
 }
 .card:hover {
   box-shadow: 0 8px 24px rgba(0,0,0,0.15);
 }
 .card-title {
-  padding: 8px 32px 12px 32px;
+  padding: 8px 12px 12px 12px;
   font-size: 18px;
   font-weight: bold;
   color: var(--accent);
@@ -69,7 +69,7 @@ h1 {
 }
 
 .card.card-closed .card-title {
-  padding: 12px 32px 8px 32px;
+  padding: 10px 12px 8px 12px;
 }
 .card-title .step-label {
   font-size: 17px;
@@ -92,7 +92,7 @@ h1 {
   background: #e6f2ff;
 }
 .card-content {
-  padding: 32px 32px 32px 32px;
+  padding: 20px 12px 24px 12px;
   transition: max-height 0.5s var(--transition), opacity 0.5s var(--transition);
   overflow: hidden;
   opacity: 1;
