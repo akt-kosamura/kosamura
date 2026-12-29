@@ -1364,7 +1364,7 @@ function changeMyPassword(session, currentPassword, newPassword) {
   const suppliedCurrent = String(currentPassword || '');
   const suppliedNew = String(newPassword || '');
   if (!suppliedCurrent) throw new Error('現在のパスワードを入力してください');
-  if (suppliedNew.length < 8) throw new Error('新しいパスワードは8文字以上で入力してください');
+  if (!suppliedNew) throw new Error('新しいパスワードを入力してください');
 
   return withScriptLock(() => {
     const spreadsheet = requireSpreadsheetId();
