@@ -547,6 +547,13 @@ function showAdPopup(fileId) {
     
     // フィルタ、ソート、カラム表示を適用
     requestAnimationFrame(() => {
+      try {
+        const prof = JSON.parse(localStorage.getItem('kosamura_user_profile') || '{}');
+        const gradeSel = document.getElementById('filterGrade');
+        if (prof && prof.grade && gradeSel && !gradeSel.value && Array.from(gradeSel.options).some(o => o.value === prof.grade)) {
+          gradeSel.value = prof.grade;
+        }
+      } catch (e) {}
       applyFilters();
       applySort();
       applyColumns();
@@ -735,6 +742,13 @@ function showAdPopup(fileId) {
         if (!el) return;
         el.value = ''; filter[k] = '';
       });
+      try {
+        const prof = JSON.parse(localStorage.getItem('kosamura_user_profile') || '{}');
+        const gradeSel = document.getElementById('filterGrade');
+        if (prof && prof.grade && gradeSel && !gradeSel.value && Array.from(gradeSel.options).some(o => o.value === prof.grade)) {
+          gradeSel.value = prof.grade;
+        }
+      } catch (e) {}
       applyFilters();
     };
     document.getElementById('btnRefresh').onclick = clearCacheAndFetch;

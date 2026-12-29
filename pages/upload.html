@@ -1706,20 +1706,6 @@
         document.body.style.overflow = '';
       });
 
-      photoGuideModal.addEventListener('click', (e) => {
-        if (e.target === photoGuideModal) {
-          photoGuideModal.classList.remove('show');
-          document.body.style.overflow = '';
-        }
-      });
-
-      document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && photoGuideModal.classList.contains('show')) {
-          photoGuideModal.classList.remove('show');
-          document.body.style.overflow = '';
-        }
-      });
-
       photoGuideAutoOpenCheckbox.addEventListener('change', () => {
         localStorage.setItem('photoGuideAutoOpen', !photoGuideAutoOpenCheckbox.checked);
       });

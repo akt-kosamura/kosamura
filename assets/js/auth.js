@@ -128,6 +128,15 @@
   function applyUserAndRewardState(profile) {
     localStorage.setItem('kosamura_user_profile', JSON.stringify(profile));
     window.kosamuraCurrentUser = profile;
+    if (profile && profile.penaltyType === 'reprimand' && profile.warningMessage) {
+      const untilOk = !profile.penaltyUntil || new Date(profile.penaltyUntil).getTime() > Date.now();
+      if (untilOk && !window.__kosamuraReprimandShown) {
+        window.__kosamuraReprimandShown = true;
+        setTimeout(() => {
+          alert('【運営からの訓告】\n' + profile.warningMessage);
+        }, 100);
+      }
+    }
     const rewardState = {
       timer: profile.timer !== undefined ? profile.timer : Number(localStorage.getItem('freeModeEnd') || 0),
       ticket: profile.ticket !== undefined ? profile.ticket : Number(localStorage.getItem('viewTickets') || 0)

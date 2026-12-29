@@ -188,7 +188,12 @@
 
           // render grade tabs in #controls, then type accordions with year rows
           const controlsEl = document.getElementById('controls');
-          let activeGrade = grades[0] || '高3';
+          let userGrade = '';
+          try {
+            const prof = JSON.parse(localStorage.getItem('kosamura_user_profile') || '{}');
+            if (prof && prof.grade) userGrade = String(prof.grade);
+          } catch (e) {}
+          let activeGrade = (userGrade && grades.includes(userGrade)) ? userGrade : (grades[0] || '高3');
           const fixedTypes = ['前期中間', '前期期末', '後期中間', '後期期末'];
 
           const renderGradeView = (selectedGrade) => {
