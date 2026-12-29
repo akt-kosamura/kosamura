@@ -1369,10 +1369,13 @@ function changeMyPassword(session, currentPassword, newPassword) {
   return withScriptLock(() => {
     const spreadsheet = requireSpreadsheetId();
     const sheet = getUserSheet();
-    const rowIndex = findUserRowIndexByEmail(sheet, session.email);
-    if (rowIndex === -1) throw new Error('ユーザー情報が見つかりません');
+    const rows = getUserRows(sheet);
+    const rowIndex = rows.findIndex(row =>
+      String(row[0] || '').trim().toLowerCase() === session.email &&
+      constantTimeEquals(String(row[8] || ''), session.tokenHash));
+    if (rowIndex < 0) throw new Error('ログインの有効期限が切れました');
     const rowNumber = rowIndex + 2;
-    const row = sheet.getRange(rowNumber, 1, 1, USER_HEADERS.length).getValues()[0];
+    const row = rows[rowIndex];
     const storedPassword = String(row[1] || '');
     const legacyPasswordHash = String(row[2] || '');
     const passwordHash = derivePasswordHash(

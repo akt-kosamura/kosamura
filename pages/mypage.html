@@ -58,8 +58,8 @@
       padding: 14px;
       background: var(--mp-surface);
       border: 1px solid var(--mp-line);
-      border-radius: 14px;
-      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+      border-radius: 4px;
+      box-shadow: none;
       position: sticky;
       top: calc(var(--header-height, 60px) + var(--announcement-height, 0px) + 20px);
     }
@@ -72,7 +72,7 @@
       min-height: 44px;
       padding: 10px 14px;
       border: 1px solid transparent;
-      border-radius: 10px;
+      border-radius: 4px;
       background: transparent;
       color: var(--mp-text);
       font-size: 0.94rem;
@@ -131,9 +131,9 @@
       margin: 0;
       padding: 28px;
       border: 1px solid var(--mp-line);
-      border-radius: 14px;
+      border-radius: 4px;
       background: var(--mp-surface);
-      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+      box-shadow: none;
     }
 
     #main-content.mypage-container section h2 {
@@ -328,14 +328,13 @@
     #main-content.mypage-container .post-card {
       padding: 18px 20px;
       border: 1px solid var(--mp-line);
-      border-radius: 12px;
+      border-radius: 4px;
       background: #ffffff;
-      transition: border-color 0.16s ease, box-shadow 0.16s ease;
+      transition: border-color 0.16s ease;
     }
 
     #main-content.mypage-container .post-card:hover {
-      border-color: #cbd5e1;
-      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
+      border-color: #94a3b8;
     }
 
     #main-content.mypage-container .post-card h3 {
@@ -934,6 +933,7 @@
 
       document.getElementById('changePasswordForm').addEventListener('submit', async event => {
         event.preventDefault();
+        const form = event.currentTarget;
         const oldPw = document.getElementById('oldPassword').value;
         const newPw = document.getElementById('newPassword').value;
         const confirmPw = document.getElementById('newPasswordConfirm').value;
@@ -941,12 +941,12 @@
           showStatus('新しいパスワードが一致しません。', true);
           return;
         }
-        const button = event.currentTarget.querySelector('button[type="submit"]');
+        const button = form.querySelector('button[type="submit"]');
         button.disabled = true;
         showStatus('パスワードを変更しています…', false);
         try {
           await window.kosamuraAPI.changeMyPassword(oldPw, newPw);
-          event.currentTarget.reset();
+          form.reset();
           showStatus('パスワードを変更しました。', false);
         } catch (error) {
           showStatus(error.message || 'パスワードを変更できませんでした。', true);
