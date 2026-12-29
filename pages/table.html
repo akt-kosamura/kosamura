@@ -11,7 +11,11 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css" />
   <style>
   body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; padding-bottom: 1rem; }
-  .year-block { border:1px solid #e6e6e6; border-radius:8px; margin-bottom:1rem; overflow:hidden; background:#fff; box-shadow:0 2px 10px rgba(0,0,0,0.03); }
+  .grade-tabs { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:0.75rem; }
+  .grade-tab { padding:0.5rem 1.1rem; border:1px solid #cbd5e1; border-radius:4px; background:#fff; color:#334155; font-weight:700; font-size:0.95rem; cursor:pointer; }
+  .grade-tab:hover { background:#eff6ff; border-color:#93c5fd; }
+  .grade-tab.active { background:#1769d2; border-color:#1769d2; color:#fff; }
+  .year-block { border:1px solid #cbd5e1; border-radius:4px; margin-bottom:0.75rem; overflow:hidden; background:#fff; }
     .year-header { background:#f2f4f7; padding:0.6rem 1rem; cursor:pointer; display:flex; justify-content:space-between; align-items:center; }
     .year-content { display:block; padding:0.6rem 0.6rem 1rem 0.6rem; overflow-x: auto; }
     table.collection { border-collapse:collapse; width:100%; table-layout:auto; min-width: 1200px; }
@@ -182,91 +186,102 @@
           // use fixed subject order as defined above (filtered)
           // const subjects = fixedSubjects.slice(); (filtered below)
 
-          // render per year
-          container.innerHTML = '';
-          const syncYearHeaderArrows = () => {
-            container.querySelectorAll('.year-block').forEach(block => {
-              const c = block.querySelector('.year-content');
-              const arrow = block.querySelector('.year-toggle-arrow');
-              if (c && arrow) {
-                arrow.textContent = c.getAttribute('data-open') === 'true' ? '▼' : '▶';
-              }
-            });
-          };
-          for (const year of years) {
-            const yearBlock = document.createElement('div');
-            yearBlock.className = 'year-block';
-            const header = document.createElement('div'); header.className = 'year-header';
-            header.innerHTML = `<div><span class="year-toggle-arrow" style="display:inline-block;width:1.2em;">▶</span><strong>${escapeHtml(year)}</strong> の収蔵状況</div><div class="muted">クリックで開閉</div>`;
-            const content = document.createElement('div'); content.className = 'year-content';
-            yearBlock.appendChild(header);
-            yearBlock.appendChild(content);
-            container.appendChild(yearBlock);
+          // render grade tabs in #controls, then type accordions with year rows
+          const controlsEl = document.getElementById('controls');
+          let activeGrade = grades[0] || '高3';
+          const fixedTypes = ['前期中間', '前期期末', '後期中間', '後期期末'];
 
-            // toggle behavior: only one year open at a time. keep track of currently open content
-            header.addEventListener('click', () => {
-              const currentlyOpen = document.querySelector('.year-content[data-open="true"]');
-              if (currentlyOpen && currentlyOpen !== content) {
-                currentlyOpen.style.display = 'none';
-                currentlyOpen.removeAttribute('data-open');
-              }
-              const isOpen = content.getAttribute('data-open') === 'true';
-              if (isOpen) {
-                content.style.display = 'none';
-                content.removeAttribute('data-open');
-              } else {
+          const renderGradeView = (selectedGrade) => {
+            activeGrade = selectedGrade;
+            if (controlsEl) {
+              controlsEl.querySelectorAll('.grade-tab').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.grade === activeGrade);
+              });
+            }
+
+            container.innerHTML = '';
+            const syncTypeHeaderArrows = () => {
+              container.querySelectorAll('.year-block').forEach(block => {
+                const c = block.querySelector('.year-content');
+                const arrow = block.querySelector('.year-toggle-arrow');
+                if (c && arrow) {
+                  arrow.textContent = c.getAttribute('data-open') === 'true' ? '▼' : '▶';
+                }
+              });
+            };
+
+            const typesSet = new Set(fixedTypes);
+            for (const year of years) {
+              const byType = (index[year] || {})[activeGrade] || {};
+              Object.keys(byType).forEach(t => { if (t) typesSet.add(t); });
+            }
+            const types = Array.from(typesSet);
+
+            for (const type of types) {
+              const typeBlock = document.createElement('div');
+              typeBlock.className = 'year-block';
+              const header = document.createElement('div');
+              header.className = 'year-header';
+              header.innerHTML = `<div><span class="year-toggle-arrow" style="display:inline-block;width:1.2em;">▶</span><strong>${escapeHtml(activeGrade)} ${escapeHtml(type)}</strong></div><div class="muted">クリックで開閉</div>`;
+              const content = document.createElement('div');
+              content.className = 'year-content';
+              content.style.display = 'none';
+              typeBlock.appendChild(header);
+              typeBlock.appendChild(content);
+              container.appendChild(typeBlock);
+
+              header.addEventListener('click', () => {
+                const isOpen = content.getAttribute('data-open') === 'true';
+                if (isOpen) {
+                  content.style.display = 'none';
+                  content.removeAttribute('data-open');
+                } else {
+                  content.style.display = 'block';
+                  content.setAttribute('data-open', 'true');
+                }
+                syncTypeHeaderArrows();
+              });
+
+              if (!container.querySelector('.year-content[data-open="true"]')) {
                 content.style.display = 'block';
                 content.setAttribute('data-open', 'true');
-                try {
-                  const headerEl = document.querySelector('header');
-                  const headerH = headerEl ? headerEl.offsetHeight : 0;
-                  const blockRect = yearBlock.getBoundingClientRect();
-                  const topDelta = blockRect.top - headerH - 12;
-                  if (Math.abs(topDelta) > 2) {
-                    window.scrollBy({ top: topDelta, behavior: 'smooth' });
-                  }
-                } catch (e) { /* ignore */ }
               }
-              syncYearHeaderArrows();
-            });
 
-            // open the first year by default
-            if (!document.querySelector('.year-content[data-open="true"]')) {
-              content.style.display = 'block';
-              content.setAttribute('data-open', 'true');
-            }
-            syncYearHeaderArrows();
+              // build table: rows = years (descending, 不明 at bottom), cols = subjects
+              const table = document.createElement('table');
+              table.className = 'collection';
+              const thead = document.createElement('thead');
+              const trh = document.createElement('tr');
+              const th0 = document.createElement('th');
+              th0.textContent = '年度';
+              trh.appendChild(th0);
+              for (const subj of subjectsToRender) {
+                const th = document.createElement('th');
+                th.className = 'subject-col';
+                th.textContent = subj;
+                trh.appendChild(th);
+              }
+              thead.appendChild(trh);
+              table.appendChild(thead);
 
-            // build table
-            const table = document.createElement('table'); table.className = 'collection';
-            const thead = document.createElement('thead');
-            const trh = document.createElement('tr');
-            const th0 = document.createElement('th'); th0.textContent = '学年 / 種類'; trh.appendChild(th0);
-            for (const subj of subjectsToRender) { const th = document.createElement('th'); th.className='subject-col'; th.textContent = subj; trh.appendChild(th); }
-            thead.appendChild(trh); table.appendChild(thead);
-
-            const tbody = document.createElement('tbody');
-            for (const grade of grades) {
-              // grade header row
-              const gradeRow = document.createElement('tr'); gradeRow.className='grade-row';
-              const gth = document.createElement('th'); gth.colSpan = subjectsToRender.length + 1; gth.textContent = grade; gradeRow.appendChild(gth);
-              tbody.appendChild(gradeRow);
-
-              // fixed types to display (always show these rows even if empty)
-              const fixedTypes = ['前期中間','前期期末','後期中間','後期期末'];
-              const types = fixedTypes;
-              for (const type of types) {
-                const tr = document.createElement('tr'); tr.className = 'type-row';
-                  const left = document.createElement('td'); left.textContent = `${grade}${type}`; left.style.fontWeight='600'; tr.appendChild(left);
+              const tbody = document.createElement('tbody');
+              const grade = activeGrade;
+              for (const year of years) {
+                const tr = document.createElement('tr');
+                tr.className = 'type-row';
+                const left = document.createElement('td');
+                left.textContent = year;
+                left.style.fontWeight = '600';
+                tr.appendChild(left);
                 for (const subj of subjectsToRender) {
                   const td = document.createElement('td');
-                  const cellWrap = document.createElement('div'); cellWrap.className='cell';
-                  // find rows
-                  const cellRows = (((index[year]||{})[grade]||{})[type]||{})[subj] || [];
+                  const cellWrap = document.createElement('div');
+                  cellWrap.className = 'cell';
+                  const cellRows = (((index[year] || {})[grade] || {})[type] || {})[subj] || [];
                   let hasQ = false, hasA = false, hasSet = false;
                   const setLinks = [], qLinks = [], aLinks = [];
                   for (const rr of cellRows) {
-                    const n = normalizeContentTypeLabel(rr.contentType || rr[6] || '');
+                    const n = normalizeContentTypeLabel(rr.contentType || '');
                     const postId = Number(rr.id);
                     const fileId = Number(rr.fileId || rr.id);
                     if (!Number.isSafeInteger(fileId) || fileId < 1) continue;
@@ -352,14 +367,29 @@
                 }
                 tbody.appendChild(tr);
               }
+              table.appendChild(tbody);
+              content.appendChild(table);
             }
-            table.appendChild(tbody);
-            content.appendChild(table);
-            // initially collapse content only if it wasn't opened as default
-            if (!content.getAttribute('data-open')) {
-              content.style.display = 'none';
+            syncTypeHeaderArrows();
+          };
+
+          if (controlsEl) {
+            controlsEl.innerHTML = '';
+            const tabWrap = document.createElement('div');
+            tabWrap.className = 'grade-tabs';
+            for (const g of grades) {
+              const btn = document.createElement('button');
+              btn.type = 'button';
+              btn.className = 'grade-tab' + (g === activeGrade ? ' active' : '');
+              btn.dataset.grade = g;
+              btn.textContent = g;
+              btn.addEventListener('click', () => renderGradeView(g));
+              tabWrap.appendChild(btn);
             }
+            controlsEl.appendChild(tabWrap);
           }
+
+          renderGradeView(activeGrade);
         }).catch(err=>{
           console.error(err);
           container.innerHTML = '<div class="muted">データの取得に失敗しました。後で再試行してください。</div>';
