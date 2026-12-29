@@ -379,13 +379,6 @@ function showAdPopup(fileId) {
               if (serverLikes === null) throw new Error('評価数の取得結果が不正です');
               if (likeBtn) likeBtn.innerHTML = likeHtml(serverLikes);
             } else {
-              if (rollbackVote === 'bad' && badBtn) {
-                const serverBad = parseServerCount(await kosamuraAPI.unbad(id));
-                if (serverBad === null) throw new Error('評価数の取得結果が不正です');
-                badBtn.innerHTML = badHtml(serverBad);
-                rollbackVote = '';
-                rollbackBad = serverBad;
-              }
               const serverLikes = parseServerCount(await kosamuraAPI.like(id));
               if (serverLikes === null) throw new Error('評価数の取得結果が不正です');
               if (likeBtn) likeBtn.innerHTML = likeHtml(serverLikes);
@@ -396,13 +389,6 @@ function showAdPopup(fileId) {
               if (serverBad === null) throw new Error('評価数の取得結果が不正です');
               if (badBtn) badBtn.innerHTML = badHtml(serverBad);
             } else {
-              if (rollbackVote === 'good' && likeBtn) {
-                const serverLikes = parseServerCount(await kosamuraAPI.unlike(id));
-                if (serverLikes === null) throw new Error('評価数の取得結果が不正です');
-                likeBtn.innerHTML = likeHtml(serverLikes);
-                rollbackVote = '';
-                rollbackLikes = serverLikes;
-              }
               const serverBad = parseServerCount(await kosamuraAPI.bad(id));
               if (serverBad === null) throw new Error('評価数の取得結果が不正です');
               if (badBtn) badBtn.innerHTML = badHtml(serverBad);
@@ -547,14 +533,20 @@ function showAdPopup(fileId) {
     
     // フィルタ、ソート、カラム表示を適用
     requestAnimationFrame(() => {
+    if (document.getElementById('grade') && !window.__kosamuraDefaultGradeApplied) {
+      window.__kosamuraDefaultGradeApplied = true;
       try {
         const prof = JSON.parse(localStorage.getItem('kosamura_user_profile') || '{}');
-        const gradeSel = document.getElementById('filterGrade');
-        if (prof && prof.grade && gradeSel && !gradeSel.value && Array.from(gradeSel.options).some(o => o.value === prof.grade)) {
+        const gradeSel = document.getElementById('grade');
+        if (prof && prof.grade && Array.from(gradeSel.options).some(o => o.value === prof.grade)) {
           gradeSel.value = prof.grade;
+          filter.grade = prof.grade;
         }
       } catch (e) {}
+    }
+    try {
       applyFilters();
+    } catch (e) { applyFilters(); }
       applySort();
       applyColumns();
     });
@@ -742,14 +734,20 @@ function showAdPopup(fileId) {
         if (!el) return;
         el.value = ''; filter[k] = '';
       });
+    if (document.getElementById('grade') && !window.__kosamuraDefaultGradeApplied) {
+      window.__kosamuraDefaultGradeApplied = true;
       try {
         const prof = JSON.parse(localStorage.getItem('kosamura_user_profile') || '{}');
-        const gradeSel = document.getElementById('filterGrade');
-        if (prof && prof.grade && gradeSel && !gradeSel.value && Array.from(gradeSel.options).some(o => o.value === prof.grade)) {
+        const gradeSel = document.getElementById('grade');
+        if (prof && prof.grade && Array.from(gradeSel.options).some(o => o.value === prof.grade)) {
           gradeSel.value = prof.grade;
+          filter.grade = prof.grade;
         }
       } catch (e) {}
+    }
+    try {
       applyFilters();
+    } catch (e) { applyFilters(); }
     };
     document.getElementById('btnRefresh').onclick = clearCacheAndFetch;
     document.getElementById('commentMode').onchange = applyColumns;

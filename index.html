@@ -404,39 +404,16 @@
     });
   </script>
   <script>
-    // 画面幅またはUserAgentでスマホ判定
-    function isSmartphone() {
-      const ua = navigator.userAgent || navigator.vendor || window.opera;
-      // iPhone, Android Mobile, Windows Phone, iPod, Pixel, webOS, BlackBerry, Opera Mini, IEMobile
-      // iPadは除外してタブレットではPC版を表示（ただし画面幅が狭い場合はスマホ版へ）
-      return /iPhone|Android.*Mobile|Windows Phone|iPod|Pixel|webOS|BlackBerry|Opera Mini|IEMobile|Mobile/i.test(ua) || window.innerWidth <= 768;
-    }
     function switchView() {
-      if (isSmartphone()) {
-        // まず即時にメッセージを表示
-        document.getElementById('redirect-message').style.display = '';
-        document.getElementById("mock-button").style.display = '';
-        document.getElementById('main-content').style.display = 'none';
-        // 少し遅延してリダイレクト
-        setTimeout(function () {
-          if (!location.pathname.endsWith('ph-index.html')) {
-            location.href = 'ph-index.html';
-          }
-        }, 5);
-      } else {
-        document.getElementById('redirect-message').style.display = 'none';
-        document.getElementById("mock-button").style.display = 'none';
-        document.getElementById('main-content').style.display = '';
-        // PCなら常にPC版を表示
-        const pcView = document.getElementById('pc-view');
-        const spView = document.getElementById('sp-view');
-        if (pcView) pcView.style.display = '';
-        if (spView) spView.style.display = 'none';
-        document.title = '秋高考査村 - ホーム';
-      }
+      const redirectMsg = document.getElementById('redirect-message');
+      const mockBtn = document.getElementById('mock-button');
+      const mainContent = document.getElementById('main-content');
+      if (redirectMsg) redirectMsg.style.display = 'none';
+      if (mockBtn) mockBtn.style.display = 'none';
+      if (mainContent) mainContent.style.display = '';
+      document.title = '秋高考査村 - ホーム';
     }
     window.addEventListener('DOMContentLoaded', switchView);
-    window.addEventListener('resize', switchView);
   </script>
   <script>
     // 統計情報を読み込む関数

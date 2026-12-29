@@ -506,42 +506,24 @@
                   const res = await api.unlike(id);
                   const serverLikes = parseServerCount(res);
                   if (serverLikes === null) throw new Error('評価数の取得結果が不正です');
-                  applyCounts(serverLikes, rollbackBad);
+                  applyCounts(serverLikes, optBad);
                 } else {
-                  let currentBad = rollbackBad;
-                  if (rollbackVote === 'bad') {
-                    const unbadRes = await api.unbad(id);
-                    const parsedBad = parseServerCount(unbadRes);
-                    if (parsedBad === null) throw new Error('評価数の取得結果が不正です');
-                    currentBad = parsedBad;
-                    rollbackVote = '';
-                    rollbackBad = currentBad;
-                  }
                   const likeRes = await api.like(id);
                   const serverLikes = parseServerCount(likeRes);
                   if (serverLikes === null) throw new Error('評価数の取得結果が不正です');
-                  applyCounts(serverLikes, currentBad);
+                  applyCounts(serverLikes, optBad);
                 }
               } else {
                 if (rollbackVote === 'bad') {
                   const res = await api.unbad(id);
                   const serverBad = parseServerCount(res);
                   if (serverBad === null) throw new Error('評価数の取得結果が不正です');
-                  applyCounts(rollbackLikes, serverBad);
+                  applyCounts(optLikes, serverBad);
                 } else {
-                  let currentLikes = rollbackLikes;
-                  if (rollbackVote === 'good') {
-                    const unlikeRes = await api.unlike(id);
-                    const parsedLikes = parseServerCount(unlikeRes);
-                    if (parsedLikes === null) throw new Error('評価数の取得結果が不正です');
-                    currentLikes = parsedLikes;
-                    rollbackVote = '';
-                    rollbackLikes = currentLikes;
-                  }
                   const badRes = await api.bad(id);
                   const serverBad = parseServerCount(badRes);
                   if (serverBad === null) throw new Error('評価数の取得結果が不正です');
-                  applyCounts(currentLikes, serverBad);
+                  applyCounts(optLikes, serverBad);
                 }
               }
             } catch (e) {
