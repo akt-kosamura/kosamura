@@ -295,7 +295,7 @@
   <div id="cardGameModal" class="preview-modal" style="display:none; align-items:center; justify-content:center;">
     <div class="preview-content"
       style="position:relative; min-width:320px; max-width:95vw; text-align:center; padding:18px;">
-      <button type="button" id="closeCardGameBtn" class="preview-close" aria-label="閉じる" title="閉じる">&times;</button>
+      <button type="button" id="closeCardGameBtn" class="preview-close" aria-label="閉じる" title="閉じる" style="display:none;">&times;</button>
       <h3 id="cardGameTitle">報酬ゲーム</h3>
       <div id="cardGameStatus" style="font-size:1rem; margin-bottom:10px;">獲得: <span id="accumulatedDisplay">0時間 /
           0枚</span></div>
@@ -689,16 +689,23 @@
         if (applyRewardsPromise) return applyRewardsPromise;
         applyRewardsPromise = (async () => {
           try {
-            await kosamuraAPI.addUserReward(
-              rewardToken,
-              accumulated.hours || 0,
-              accumulated.tickets || 0
+            const timeoutPromise = new Promise((_, reject) =>
+              setTimeout(() => reject(new Error('通信がタイムアウトしました。再度お試しください。')), 15000)
             );
+            await Promise.race([
+              kosamuraAPI.addUserReward(
+                rewardToken,
+                accumulated.hours || 0,
+                accumulated.tickets || 0
+              ),
+              timeoutPromise
+            ]);
             rewardsApplied = true;
             return true;
           } catch (error) {
             console.error('addUserReward error', error);
-            alert('報酬の保存に失敗しました: ' + (error.message || '通信エラー'));
+            if (msg) msg.textContent = '報酬の保存に失敗しました: ' + (error.message || '通信エラー');
+            if (doubleMsg) doubleMsg.textContent = '報酬の保存に失敗しました: ' + (error.message || '通信エラー');
             return false;
           } finally {
             applyRewardsPromise = null;

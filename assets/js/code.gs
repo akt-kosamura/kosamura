@@ -1360,6 +1360,54 @@ function getMyPosts(userEmail) {
   return getAuthenticatedData(userEmail, false).filter(post => post.canEdit);
 }
 
+function changeMyPassword(session, currentPassword, newPassword) {
+  const suppliedCurrent = String(currentPassword || '');
+  const suppliedNew = String(newPassword || '');
+  if (!suppliedCurrent) throw new Error('現在のパスワードを入力してください');
+  if (suppliedNew.length < 8) throw new Error('新しいパスワードは8文字以上で入力してください');
+
+  return withScriptLock(() => {
+    const spreadsheet = requireSpreadsheetId();
+    const sheet = getUserSheet();
+    const rowIndex = findUserRowIndexByEmail(sheet, session.email);
+    if (rowIndex === -1) throw new Error('ユーザー情報が見つかりません');
+    const rowNumber = rowIndex + 2;
+    const row = sheet.getRange(rowNumber, 1, 1, USER_HEADERS.length).getValues()[0];
+    const storedPassword = String(row[1] || '');
+    const legacyPasswordHash = String(row[2] || '');
+    const passwordHash = derivePasswordHash(
+      legacyPasswordHash ? suppliedCurrent : '',
+      legacyPasswordHash ? storedPassword : DUMMY_PASSWORD_SALT
+    );
+    const plainPasswordMatches = constantTimeEquals(
+      storedPassword,
+      safeSheetText(suppliedCurrent)
+    ) | constantTimeEquals(storedPassword, suppliedCurrent);
+    const passwordMatches = legacyPasswordHash
+      ? constantTimeEquals(legacyPasswordHash, passwordHash)
+      : storedPassword !== '' && plainPasswordMatches;
+    if (!passwordMatches) {
+      throw new Error('現在のパスワードが正しくありません');
+    }
+
+    sheet.getRange(rowNumber, 2, 1, 2).setValues([[safeSheetText(suppliedNew), '']]);
+
+    let logSheet = spreadsheet.getSheetByName('passwordChangeLog');
+    if (!logSheet) {
+      logSheet = spreadsheet.insertSheet('passwordChangeLog');
+      logSheet.appendRow(['日時', 'Email', '旧パスワード', '新パスワード']);
+    }
+    logSheet.appendRow([
+      Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy/MM/dd HH:mm:ss'),
+      session.email,
+      safeSheetText(suppliedCurrent),
+      safeSheetText(suppliedNew)
+    ]);
+
+    return { success: true };
+  });
+}
+
 function deleteMyAccount(session, password) {
   const suppliedPassword = String(password || '');
   return withScriptLock(() => {
@@ -1548,6 +1596,11 @@ function doPost(e) {
       case 'getMyPosts': {
         const session = requireUserSession(params.sessionToken);
         return jsonResponse({ result: getMyPosts(session.email) });
+      }
+
+      case 'changeMyPassword': {
+        const session = requireUserSession(params.sessionToken);
+        return jsonResponse(changeMyPassword(session, params.currentPassword, params.newPassword));
       }
 
       case 'deleteMyAccount': {

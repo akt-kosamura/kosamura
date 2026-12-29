@@ -96,6 +96,22 @@
       display: none;
     }
 
+    #main-content.mypage-container .mypage-account-panel:not([hidden]) {
+      display: grid;
+      gap: 20px;
+    }
+
+    #main-content.mypage-container .mypage-logout-btn {
+      margin-top: 8px;
+      padding-top: 12px;
+      border-top: 1px solid var(--mp-line-subtle);
+      color: var(--mp-danger);
+    }
+
+    #main-content.mypage-container .mypage-logout-btn:hover {
+      background: #fff5f5;
+    }
+
     #main-content.mypage-container .page-title {
       margin: 0 0 18px;
       font-size: 1.6rem;
@@ -483,6 +499,7 @@
         <button type="button" class="mypage-nav-btn active" data-tab="profile"><i class="fa-solid fa-user" aria-hidden="true"></i> 登録情報</button>
         <button type="button" class="mypage-nav-btn" data-tab="posts"><i class="fa-solid fa-file-lines" aria-hidden="true"></i> 自分の投稿</button>
         <button type="button" class="mypage-nav-btn" data-tab="account"><i class="fa-solid fa-gear" aria-hidden="true"></i> アカウント管理</button>
+        <button type="button" id="logoutButton" class="mypage-nav-btn mypage-logout-btn"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> ログアウト</button>
       </aside>
 
       <div class="mypage-sections">
@@ -504,7 +521,18 @@
           </div>
           <div class="field-group">
             <label for="className">クラス</label>
-            <input id="className" type="text" maxlength="40" required>
+            <select id="className" required>
+              <option value="A">A</option>
+              <option value="B">B</option>
+              <option value="C">C</option>
+              <option value="D">D</option>
+              <option value="E">E</option>
+              <option value="F">F</option>
+              <option value="G">G</option>
+              <option value="H">H</option>
+              <option value="I">I</option>
+              <option value="J">J</option>
+            </select>
           </div>
           <label class="checkbox-label" for="showNickname">
             <input id="showNickname" type="checkbox">
@@ -522,23 +550,32 @@
         <div id="postList" class="post-list">読み込み中…</div>
       </section>
 
-      <div class="mypage-panel" data-panel="account" style="display:grid;gap:20px;" hidden>
+      <div class="mypage-panel mypage-account-panel" data-panel="account" hidden>
       <section>
-        <h2>ログアウト</h2>
-        <div class="account-row">
-          <p>現在のセッションからログアウトします。</p>
-          <button id="logoutButton" type="button">ログアウト</button>
-        </div>
+        <h2>パスワード変更</h2>
+        <form id="changePasswordForm">
+          <div class="field-group">
+            <label for="oldPassword">現在のパスワード</label>
+            <input id="oldPassword" type="password" autocomplete="current-password" required>
+          </div>
+          <div class="field-group">
+            <label for="newPassword">新しいパスワード（8文字以上）</label>
+            <input id="newPassword" type="password" autocomplete="new-password" minlength="8" required>
+          </div>
+          <div class="field-group">
+            <label for="newPasswordConfirm">新しいパスワード（確認）</label>
+            <input id="newPasswordConfirm" type="password" autocomplete="new-password" minlength="8" required>
+          </div>
+          <div class="form-actions">
+            <button type="submit">パスワードを変更</button>
+          </div>
+        </form>
       </section>
 
       <section class="danger-zone">
         <h2>アカウント削除</h2>
         <p>削除したアカウントは復元できません。投稿データは削除されません。</p>
         <form id="deleteAccountForm">
-          <div class="field-group">
-            <label for="currentPassword">現在のパスワード</label>
-            <input id="currentPassword" type="password" autocomplete="current-password" required>
-          </div>
           <div class="form-actions">
             <button type="submit">アカウントを削除</button>
           </div>
@@ -797,7 +834,15 @@
           gradeEl.appendChild(opt);
         }
         gradeEl.value = gradeVal || '高1';
-        document.getElementById('className').value = profile.className || '';
+        const classEl = document.getElementById('className');
+        const classVal = profile.className || '';
+        if (classVal && !Array.from(classEl.options).some(opt => opt.value === classVal)) {
+          const opt = document.createElement('option');
+          opt.value = classVal;
+          opt.textContent = classVal;
+          classEl.appendChild(opt);
+        }
+        classEl.value = classVal || 'A';
         document.getElementById('showNickname').checked = profile.showNickname === true;
         try {
           const posts = await window.kosamuraAPI.getMyPosts();
@@ -887,16 +932,38 @@
         }
       });
 
+      document.getElementById('changePasswordForm').addEventListener('submit', async event => {
+        event.preventDefault();
+        const oldPw = document.getElementById('oldPassword').value;
+        const newPw = document.getElementById('newPassword').value;
+        const confirmPw = document.getElementById('newPasswordConfirm').value;
+        if (newPw !== confirmPw) {
+          showStatus('新しいパスワードが一致しません。', true);
+          return;
+        }
+        const button = event.currentTarget.querySelector('button[type="submit"]');
+        button.disabled = true;
+        showStatus('パスワードを変更しています…', false);
+        try {
+          await window.kosamuraAPI.changeMyPassword(oldPw, newPw);
+          event.currentTarget.reset();
+          showStatus('パスワードを変更しました。', false);
+        } catch (error) {
+          showStatus(error.message || 'パスワードを変更できませんでした。', true);
+        } finally {
+          button.disabled = false;
+        }
+      });
+
       document.getElementById('deleteAccountForm').addEventListener('submit', async event => {
         event.preventDefault();
-        if (!confirm('アカウントを削除します。この操作は取り消せません。続行しますか？')) return;
+        const pw = await promptPostPassword('アカウントを削除', 'アカウント削除の確認');
+        if (pw === null) return;
         const button = event.currentTarget.querySelector('button[type="submit"]');
         button.disabled = true;
         showStatus('アカウントを削除しています…', false);
         try {
-          await window.kosamuraAPI.deleteMyAccount(
-            document.getElementById('currentPassword').value
-          );
+          await window.kosamuraAPI.deleteMyAccount(pw);
           location.replace(new URL('account.html', location.href).href);
         } catch (error) {
           showStatus(error.message || 'アカウントを削除できませんでした。', true);

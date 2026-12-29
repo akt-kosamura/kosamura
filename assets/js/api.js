@@ -156,6 +156,11 @@ class KosamuraAPI {
     return response.result;
   }
 
+  async changeMyPassword(currentPassword, newPassword) {
+    const response = await this._post('changeMyPassword', { currentPassword, newPassword });
+    return response;
+  }
+
   async deleteMyAccount(password) {
     const response = await this._post('deleteMyAccount', { password });
     if (response.success !== true) throw new Error('アカウントを削除できませんでした');
