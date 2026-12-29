@@ -184,6 +184,11 @@ class KosamuraAPI {
     return response.result;
   }
 
+  async adminGetLogs(logType) {
+    const response = await this._post('adminGetLogs', { logType }, { adminToken: true });
+    return response.result || { headers: [], rows: [] };
+  }
+
   async adminSetUserPenalty(email, penaltyData) {
     return this._post('adminSetUserPenalty', { email, penaltyData }, { adminToken: true });
   }

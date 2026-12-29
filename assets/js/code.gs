@@ -1480,13 +1480,13 @@ function adminSetUserPenalty(emailValue, penaltyData, adminToken) {
   const email = normalizeEmail(emailValue);
   const type = String(penaltyData.type || '');
   const warning = String(penaltyData.warningMessage || '').trim();
-  if (!['none', 'temporary', 'permanent'].includes(type)) {
+  if (!['none', 'reprimand', 'temporary', 'permanent'].includes(type)) {
     throw new Error('停止区分が正しくありません');
   }
   if (warning.length > 500) throw new Error('警告メッセージは500文字以内で入力してください');
 
   let until = '';
-  if (type === 'temporary') {
+  if (type === 'temporary' || (type === 'reprimand' && String(penaltyData.until || '').trim())) {
     until = new Date(String(penaltyData.until || ''));
     if (!Number.isFinite(until.getTime()) || until.getTime() <= Date.now()) {
       throw new Error('解除日時は未来の日時を指定してください');
@@ -1507,6 +1507,35 @@ function adminSetUserPenalty(emailValue, penaltyData, adminToken) {
     ]]);
     return { success: true };
   });
+}
+
+function adminGetLogs(logType, adminToken) {
+  requireAdminSession(adminToken);
+  const allowed = {
+    loginLog: 'loginLog',
+    passwordChangeLog: 'passwordChangeLog',
+    accessLog: 'アクセスログ'
+  };
+  const sheetName = allowed[String(logType || '')];
+  if (!sheetName) throw new Error('不正なログ種別です');
+  const sheet = requireSpreadsheetId().getSheetByName(sheetName);
+  if (!sheet) return { headers: [], rows: [] };
+  const lastRow = sheet.getLastRow();
+  const lastCol = sheet.getLastColumn();
+  if (lastRow < 1 || lastCol < 1) return { headers: [], rows: [] };
+  const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(v => String(v || ''));
+  if (lastRow < 2) return { headers, rows: [] };
+  const maxRows = 200;
+  const startRow = Math.max(2, lastRow - maxRows + 1);
+  const numRows = lastRow - startRow + 1;
+  const values = sheet.getRange(startRow, 1, numRows, lastCol).getValues();
+  const rows = values.reverse().map(r => r.map(v => {
+    if (v instanceof Date && Number.isFinite(v.getTime())) {
+      return Utilities.formatDate(v, 'Asia/Tokyo', 'yyyy/MM/dd HH:mm:ss');
+    }
+    return String(v == null ? '' : v);
+  }));
+  return { headers, rows };
 }
 
 function issueAdminSession() {
@@ -1639,6 +1668,10 @@ function doPost(e) {
       case 'adminListUsers':
         requireUserSession(params.sessionToken);
         return jsonResponse({ result: adminListUsers(params.adminToken) });
+
+      case 'adminGetLogs':
+        requireUserSession(params.sessionToken);
+        return jsonResponse({ result: adminGetLogs(params.logType, params.adminToken) });
 
       case 'adminSetUserPenalty': {
         requireUserSession(params.sessionToken);

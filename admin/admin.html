@@ -357,6 +357,7 @@
         <li style="border-top: 1px solid #ccc; margin-top: 15px; padding-top: 15px;"></li>
         <li><a href="admin.html" class="active">> 投稿管理システム</a></li>
       <li><a href="users.html">> ユーザー管理</a></li>
+      <li><a href="#" id="navLogsLink" onclick="toggleLogsSection(true); return false;">> ログ一覧</a></li>
       <li><a href="password-generator.html">> ハッシュ値変換ツール</a></li>
       <li class="logout-link"><a href="#" onclick="logout(); return false;">> ログアウト</a></li>
     </ul>
@@ -1048,6 +1049,58 @@
     
     // 初期表示
     fetchData();
+  </script>
+  <div id="logsSection" class="main-content" style="display:none;">
+    <div class="page-title">ログ一覧</div>
+    <div style="margin-bottom:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+      <select id="logTypeSelect" style="padding:4px 8px;border:1px solid #999;">
+        <option value="loginLog">ログイン履歴 (loginLog)</option>
+        <option value="passwordChangeLog">パスワード変更履歴 (passwordChangeLog)</option>
+        <option value="accessLog">アクセスログ (アクセスログ)</option>
+      </select>
+      <button type="button" onclick="loadAdminLogs()" style="padding:4px 12px;border:2px outset #ccc;background:#e0e0e0;cursor:pointer;">再読み込み</button>
+      <button type="button" onclick="toggleLogsSection(false)" style="padding:4px 12px;border:2px outset #ccc;background:#fff;cursor:pointer;">投稿管理に戻る</button>
+    </div>
+    <div id="logsStatus" style="margin-bottom:8px;font-size:12px;color:#555;"></div>
+    <div style="overflow-x:auto;background:#fff;border:1px solid #999;">
+      <table id="logsTable" style="width:100%;border-collapse:collapse;font-size:12px;">
+        <thead></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+  <script>
+    function toggleLogsSection(show) {
+      const main = document.querySelector('.main-content:not(#logsSection)');
+      const logs = document.getElementById('logsSection');
+      if (main) main.style.display = show ? 'none' : '';
+      if (logs) logs.style.display = show ? '' : 'none';
+      if (show) loadAdminLogs();
+    }
+    async function loadAdminLogs() {
+      const select = document.getElementById('logTypeSelect');
+      const statusEl = document.getElementById('logsStatus');
+      const table = document.getElementById('logsTable');
+      if (!select || !table) return;
+      if (statusEl) statusEl.textContent = '読み込み中…';
+      try {
+        const res = await kosamuraAPI.adminGetLogs(select.value);
+        const headers = res.headers || [];
+        const rows = res.rows || [];
+        const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+        table.querySelector('thead').innerHTML = '<tr>' + headers.map(h => `<th style="border:1px solid #999;padding:4px 6px;background:#e0e0e0;text-align:left;">${esc(h)}</th>`).join('') + '</tr>';
+        table.querySelector('tbody').innerHTML = rows.length
+          ? rows.map(r => '<tr>' + r.map(c => `<td style="border:1px solid #999;padding:4px 6px;">${esc(c)}</td>`).join('') + '</tr>').join('')
+          : `<tr><td colspan="${Math.max(1, headers.length)}" style="padding:8px;text-align:center;">データがありません</td></tr>`;
+        if (statusEl) statusEl.textContent = `${rows.length}件表示（最新200件まで）`;
+      } catch (err) {
+        if (statusEl) statusEl.textContent = '取得エラー: ' + (err && err.message ? err.message : '不明なエラー');
+      }
+    }
+    document.addEventListener('DOMContentLoaded', () => {
+      const sel = document.getElementById('logTypeSelect');
+      if (sel) sel.addEventListener('change', loadAdminLogs);
+    });
   </script>
 </body>
 </html> 
