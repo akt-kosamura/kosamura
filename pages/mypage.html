@@ -700,7 +700,7 @@
           saveBtn.disabled = true;
           const postStatus = document.getElementById('postStatus');
           try {
-            await window.kosamuraAPI.updatePost({
+            const payload = {
               id: Number(post.id),
               grade: overlay.querySelector('#mpEditGrade').value,
               year: overlay.querySelector('#mpEditYear').value,
@@ -712,7 +712,20 @@
               comment: overlay.querySelector('#mpEditComment').value,
               likes: Number(post.likes || 0),
               bad: Number(post.bad || 0)
-            }, '');
+            };
+            try {
+              await window.kosamuraAPI.updatePost(payload, '');
+            } catch (firstErr) {
+              if (!String(firstErr && firstErr.message || '').includes('編集・削除用パスワードが正しくありません')) {
+                throw firstErr;
+              }
+              const pw = await promptPostPassword('保存する', '編集用パスワードの確認');
+              if (pw === null) {
+                saveBtn.disabled = false;
+                return;
+              }
+              await window.kosamuraAPI.updatePost(payload, pw);
+            }
             const posts = await window.kosamuraAPI.getMyPosts();
             renderPosts(posts);
             close();
@@ -727,18 +740,18 @@
         });
       }
 
-      function promptDeletePassword() {
+      function promptPostPassword(actionLabel = '削除する', title = '編集・削除用パスワードの確認') {
         return new Promise(resolve => {
           const overlay = document.createElement('div');
           overlay.style.cssText = 'position:fixed;inset:0;z-index:5000;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;padding:16px;';
           overlay.innerHTML = `
-            <div style="background:#fff;padding:18px;border-radius:10px;max-width:420px;width:100%;box-shadow:0 8px 30px rgba(0,0,0,0.22);">
-              <h3 style="margin:0 0 8px;font-size:1rem;">削除用パスワードの確認</h3>
-              <p style="margin:0 0 10px;font-size:0.9rem;color:#555;">投稿時に編集・削除用パスワードを設定している場合は入力してください（未設定の場合は空欄でOK）。</p>
+            <div style="background:#fff;padding:18px;border-radius:8px;max-width:420px;width:100%;box-shadow:0 8px 30px rgba(0,0,0,0.22);">
+              <h3 style="margin:0 0 8px;font-size:1rem;">${escapeHtml(title)}</h3>
+              <p style="margin:0 0 10px;font-size:0.9rem;color:#555;">投稿時に設定した編集・削除用パスワードを入力してください。</p>
               <input id="mypageDeletePwInput" type="password" autocomplete="current-password" placeholder="編集・削除用パスワード" style="width:100%;margin-bottom:12px;">
               <div style="display:flex;gap:8px;justify-content:flex-end;">
                 <button type="button" id="mypageDeletePwCancel" style="background:#fff;color:#333;border:1px solid #ccc;">キャンセル</button>
-                <button type="button" id="mypageDeletePwOk" style="background:#b42318;color:#fff;">削除する</button>
+                <button type="button" id="mypageDeletePwOk" style="background:#1769d2;color:#fff;">${escapeHtml(actionLabel)}</button>
               </div>
             </div>
           `;
@@ -845,7 +858,19 @@
             !confirm('この投稿を削除しますか？')) return;
         button.disabled = true;
         try {
-          await window.kosamuraAPI.deletePost(id, '');
+          try {
+            await window.kosamuraAPI.deletePost(id, '');
+          } catch (firstErr) {
+            if (!String(firstErr && firstErr.message || '').includes('編集・削除用パスワードが正しくありません')) {
+              throw firstErr;
+            }
+            const pw = await promptPostPassword('削除する', '削除用パスワードの確認');
+            if (pw === null) {
+              button.disabled = false;
+              return;
+            }
+            await window.kosamuraAPI.deletePost(id, pw);
+          }
           const posts = await window.kosamuraAPI.getMyPosts();
           renderPosts(posts);
           if (postStatus) {

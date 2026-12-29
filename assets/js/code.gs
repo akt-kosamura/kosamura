@@ -341,8 +341,6 @@ function getData() {
 function getAuthenticatedData(userEmail, isAdmin) {
   const sheet = requireSpreadsheetId().getSheetByName(SHEET_NAME);
   if (!sheet) throw new Error(SHEET_NAME + ' が見つかりません');
-  ensurePostOwnerHeader(sheet);
-  ensurePostPasswordHeader(sheet);
 
   const cache = CacheService.getScriptCache();
   let records = null;
@@ -1703,10 +1701,11 @@ function doPost(e) {
 function getStats() {
   const sheet = requireSpreadsheetId().getSheetByName('シート2');
   if (!sheet) throw new Error('シート2が見つかりません');
+  const values = sheet.getRange('B3:B5').getValues();
   return {
-    totalPosts: Number(sheet.getRange('B3').getValue()) || 0,
-    totalLikes: Number(sheet.getRange('B4').getValue()) || 0,
-    activeUsers: Number(sheet.getRange('B5').getValue()) || 0
+    totalPosts: Number(values[0][0]) || 0,
+    totalLikes: Number(values[1][0]) || 0,
+    activeUsers: Number(values[2][0]) || 0
   };
 }
 

@@ -1,20 +1,22 @@
 <!DOCTYPE html>
 <html lang="ja">
+
 <head>
 
-<!-- Google tag (gtag.js) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-7KP2MNKMQX"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
+  <!-- Google tag (gtag.js) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-7KP2MNKMQX"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag() { dataLayer.push(arguments); }
+    gtag('js', new Date());
 
-  gtag('config', 'G-7KP2MNKMQX');
-</script>
+    gtag('config', 'G-7KP2MNKMQX');
+  </script>
 
   <meta charset="UTF-8" />
   <title>アップロード - 秋高考査村</title>
-  <meta name="kosamura-api-base" content="https://script.google.com/macros/s/AKfycbzS-uZ4c1OMBcCSq38G1Vx7a04BO3R7n7SLRJNVGSRS4AcjuYlDPSzTYDhMbpVebAnJ/exec">
+  <meta name="kosamura-api-base"
+    content="https://script.google.com/macros/s/AKfycbzS-uZ4c1OMBcCSq38G1Vx7a04BO3R7n7SLRJNVGSRS4AcjuYlDPSzTYDhMbpVebAnJ/exec">
   <link rel="icon" href="../assets/icon.png">
   <meta name="description" content="このページから簡単アップロード！無料で使える過去問共有サイトです。考査以外の問題も共有可能！">
 
@@ -34,29 +36,50 @@
       display: inline-block;
       font-weight: 700;
     }
+
     /* preserve 3D for nicer transforms if needed */
-    .card-slot, .double-slot { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+    .card-slot,
+    .double-slot {
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+
     /* modal text should be white so it's readable on dark backgrounds (buttons keep their own colors) */
-    .preview-content { color: #fff; }
-    .preview-content .upload-btn { color: initial; }
+    .preview-content {
+      color: #fff;
+    }
+
+    .preview-content .upload-btn {
+      color: initial;
+    }
+
     /* goToFiles button loading/queried states */
     .go-to-files.loading {
       opacity: 0.85;
       pointer-events: none;
     }
+
     .go-to-files .spinner {
       display: inline-block;
       width: 14px;
       height: 14px;
-      border: 2px solid rgba(255,255,255,0.25);
-      border-top-color: rgba(255,255,255,0.9);
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      border-top-color: rgba(255, 255, 255, 0.9);
       border-radius: 50%;
       margin-right: 0.5em;
       vertical-align: middle;
       animation: spin 900ms linear infinite;
     }
-    @keyframes spin { to { transform: rotate(360deg); } }
-    .go-to-files.queried { box-shadow: inset 0 0 0 2px rgba(0,113,227,0.08); }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .go-to-files.queried {
+      box-shadow: inset 0 0 0 2px rgba(0, 113, 227, 0.08);
+    }
 
     /* Reward card styling */
     .reward-card-inner {
@@ -69,6 +92,7 @@
       line-height: 1.3;
       font-size: 0.92rem;
     }
+
     .reward-badge {
       font-size: 0.72rem;
       padding: 2px 6px;
@@ -79,141 +103,186 @@
     }
   </style>
 </head>
+
 <body class="upload-page">
   <header id="site-header"></header>
   <script src="../assets/js/header.js"></script>
-    <main id="main-content" style="display: none;">
-    
+  <main id="main-content" style="display: none;">
+
     <!-- 写真撮影時の注意ボタン -->
     <div style="text-align: center; margin-bottom: 1rem;">
-      <button type="button" id="photoGuideBtn" style="padding: 0.8em 1.5em; border-radius: 8px; border: 1px solid #0071e3; background: #fff; color: #0071e3; font-weight: bold; cursor: pointer; font-size: 1rem; display: inline-flex; align-items: center; gap: 0.5em;">
+      <button type="button" id="photoGuideBtn"
+        style="padding: 0.8em 1.5em; border-radius: 8px; border: 1px solid #0071e3; background: #fff; color: #0071e3; font-weight: bold; cursor: pointer; font-size: 1rem; display: inline-flex; align-items: center; gap: 0.5em;">
         <i class="fa-solid fa-camera"></i>
         写真投稿時のお願い
       </button>
     </div>
-    
-    <div class="upload-grid">
-    <div class="card" id="step1Card">
-      <div class="card-title" id="step1Title"><span class="step-label">Step1 情報入力</span></div>
-      <div class="card-content" id="step1Content">
-        <form id="metaForm">
-          <table class="form-table">
-            <tr>
-              <td>学年<span style="color:red">*</span></td>
-              <td class="radios">
-                <label><input type="radio" name="grade" value="高1" required>高1</label>
-                <label><input type="radio" name="grade" value="高2">高2</label>
-                <label><input type="radio" name="grade" value="高3">高3</label>
-              </td>
-            </tr>
-            <tr>
-              <td>年度<span style="color:red">*</span></td>
-              <td>
-                <select id="year" required>
-                  <option value="">出題年度を選択</option>
-                  <option>2020（R2）</option><option>2021（R3）</option><option>2022（R4）</option><option>2023（R5）</option><option>2024（R6）</option><option>2025（R7）</option><option>2026（R8）</option><option>不明</option>
-                </select>
-              </td>
-            </tr>
-            <tr>
-              <td>種類<span style="color:red">*</span></td>
-              <td>
-                <select id="type" required>
-                  <option value="">問題種類を選択</option>
-                  <option>前期中間</option><option>前期期末</option><option>後期中間</option><option>後期期末</option><option>考査以外</option>
-                </select>
-                <div class="desc">「考査以外」を選択したときは、「コメント」に内容を入力してください。</div>
-              </td>
-            </tr>
-            <tr>
-              <td>科目<span style="color:red">*</span></td>
-              <td>
-                <select id="subject" required>
-                  <option value="">科目（教科）を選択</option>
-                  <option>現国・論国</option><option>言文・古探</option><option>数学Ⅰ・Ⅱ・Ⅲ</option><option>数学Ａ・Ｂ・Ｃ</option><option>英語コミュ</option><option>論理表現</option><option>化学・化学基礎</option><option>生物・生物基礎</option><option>物理・物理基礎</option><option>地学・地学基礎</option><option>歴史総合</option><option>地理</option><option>日本史</option><option>世界史</option><option>公共</option><option>情報</option><option>保健体育</option><option>家庭科</option><option>国語</option><option>数学</option><option>理科</option><option>英語</option><option>地歴</option><option>その他</option>
-                </select>
-              </td>
-            </tr>
-            <tr>
-              <td>文理区分<span style="color:red">*</span></td>
-              <td class="radios">
-                <label><input type="radio" name="stream" value="区分なし" checked required>区分なし</label>
-                <label><input type="radio" name="stream" value="理系のみ">理系のみ</label>
-                <label><input type="radio" name="stream" value="文系のみ">文系のみ</label>
-                <label><input type="radio" name="stream" value="理数科のみ">理数科のみ</label>
-              </td>
-            </tr>
-            <tr>
-              <td>内容<span style="color:red">*</span></td>
-              <td class="radios">
-                <label><input type="radio" name="contentType" value="問題＆解答/解説" required>問題＆解答/解説</label>
-                <label><input type="radio" name="contentType" value="問題のみ">問題のみ</label>
-                <label><input type="radio" name="contentType" value="解答/解説のみ">解答/解説のみ</label>
-              </td>
-            </tr>
-            <tr class="form-row-wide">
-              <td>コメント</td>
-              <td>
-                <textarea id="comment" placeholder="コメントを入力" style="font-size:0.95rem;"></textarea>
-                <div class="desc">例　前年とほとんど同じでした。<br>　　作問は遠藤先生です。</div>
-              </td>
-            </tr>
-          </table>
-          <!-- Step1からファイル追加へ進むボタン（重複チェックを行う） -->
-          <button type="button" id="goToFilesBtn" class="upload-btn">ファイル追加へ</button>
-        </form>
-        <p class="desc" style="margin-top:0.8em;">※同じ内容が既に登録されている場合は確認が表示されます。</p>
-      </div>
-    </div>
-    <div class="card" id="step2Card">
-      <div class="card-title" id="step2Title">
-        <span class="step-label">Step2 ファイル追加・編集</span>
-        <button type="button" class="back-btn" id="backToStep1Btn">情報入力に戻る</button>
-      </div>
-      <div class="card-content closed" id="step2Content">
-        <form id="fileForm">
-          <div class="file-input-wrapper" id="fileDropArea">
-            <input type="file" id="fileInput" accept=".pdf,image/*" multiple style="display:none;">
-            <div id="customFileBtn" class="custom-file-btn">
-              <span class="file-svg" aria-hidden="true">
-                <svg viewBox="0 0 48 48" width="56" height="56" fill="#f7faff" stroke="#0071e3" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:block;margin:0 auto;">
-                  <rect x="10" y="6" width="28" height="36" rx="4"/>
-                  <polyline points="18,16 30,16" />
-                  <polyline points="18,24 30,24" />
-                  <polyline points="18,32 26,32" />
-                </svg>
-              </span>
-              <span id="fileBtnLabel" class="file-btn-label">ここにファイルをドラッグ＆ドロップ<br>またはクリックで選択・撮影</span>
-            </div>
-            <small>対応形式：PDF / 画像</small>
-          </div>
-          <div id="fileListInfo" style="margin-bottom: 0.7em; font-size: 0.97em; color: #555; line-height: 1.7; text-align:center;">
-            <div>画像はサムネイルクリックで拡大プレビュー・左端をドラッグで順番変更可能</div>
-            <div>現在のファイル名やタグ情報は一切アップロードされないのでご安心ください。</div>
-          </div>
-          <ul id="fileList" style="min-height: 4.5em; transition: min-height 0.3s;"></ul>
-          <div class="upload-toolbar">
-            <button type="button" id="reverseOrderBtn" style="padding: 0.5em 1.2em; border-radius: 8px; border: 1px solid #0071e3; background: #fff; color: #0071e3; font-weight: bold; cursor: pointer;">順序を逆にする</button>
-            <label style="display: flex; align-items: center; gap: 0.5em; font-size: 1em; position: relative;">
-              <input type="checkbox" id="colorUploadCheckbox"> 画像をカラーでアップロード(非推奨)
-              <span id="colorHelp" style="cursor:pointer; color:#0071e3; font-weight:bold; font-size:1.1em; user-select:none;">？</span>
-              <span id="colorHelpPopup" style="display:none; position:absolute; right:0; top:calc(100% + 6px); background:#eee; color:#444; border:1px solid #bbb; border-radius:6px; padding:0.5em 0.75em; font-size:0.90em; box-shadow:0 2px 8px rgba(0,0,0,0.12); z-index:100; width:min(240px, 75vw); text-align:left; white-space:normal; line-height:1.45;">カラーでのアップロードはファイルサイズが大きくなるため時間がかかります</span>
-            </label>
-          </div>
-          <!-- upload trigger -->
-          <button type="button" id="startUploadBtn" class="upload-btn">アップロード</button>
-          <div id="uploadInfo" style="margin-top:0.8em; margin-bottom:0.7em; color:#555; font-size:0.92em; text-align:center;">
-            アップロード後に報酬フリー時間・チケットを獲得できます。
-          </div>
-          <div id="message" class="success-msg" style="display:none;"></div>
-          <div id="afterUploadBtns" style="display:none; text-align:center; margin-top:1.5em; margin-bottom:1em;">
-            <a id="fileViewLink" class="file-link" href="#" target="_blank" style="display:inline-block; margin-right:1.5em;">ファイルを確認</a>
-            <button type="button" class="continue-btn" id="continueBtn" style="display:inline-block;">続けてアップロード</button>
-          </div>
-        </form>
 
+    <div class="upload-grid">
+      <div class="card" id="step1Card">
+        <div class="card-title" id="step1Title"><span class="step-label">Step1 情報入力</span></div>
+        <div class="card-content" id="step1Content">
+          <form id="metaForm">
+            <table class="form-table">
+              <tr>
+                <td>学年<span style="color:red">*</span></td>
+                <td class="radios">
+                  <label><input type="radio" name="grade" value="高1" required>高1</label>
+                  <label><input type="radio" name="grade" value="高2">高2</label>
+                  <label><input type="radio" name="grade" value="高3">高3</label>
+                </td>
+              </tr>
+              <tr>
+                <td>年度<span style="color:red">*</span></td>
+                <td>
+                  <select id="year" required>
+                    <option value="">出題年度を選択</option>
+                    <option>2020（R2）</option>
+                    <option>2021（R3）</option>
+                    <option>2022（R4）</option>
+                    <option>2023（R5）</option>
+                    <option>2024（R6）</option>
+                    <option>2025（R7）</option>
+                    <option>2026（R8）</option>
+                    <option>不明</option>
+                  </select>
+                </td>
+              </tr>
+              <tr>
+                <td>種類<span style="color:red">*</span></td>
+                <td>
+                  <select id="type" required>
+                    <option value="">問題種類を選択</option>
+                    <option>前期中間</option>
+                    <option>前期期末</option>
+                    <option>後期中間</option>
+                    <option>後期期末</option>
+                    <option>考査以外</option>
+                  </select>
+                  <div class="desc">「考査以外」を選択したときは、「コメント」に内容を入力してください。</div>
+                </td>
+              </tr>
+              <tr>
+                <td>科目<span style="color:red">*</span></td>
+                <td>
+                  <select id="subject" required>
+                    <option value="">科目（教科）を選択</option>
+                    <option>現国・論国</option>
+                    <option>言文・古探</option>
+                    <option>数学Ⅰ・Ⅱ・Ⅲ</option>
+                    <option>数学Ａ・Ｂ・Ｃ</option>
+                    <option>英語コミュ</option>
+                    <option>論理表現</option>
+                    <option>化学・化学基礎</option>
+                    <option>生物・生物基礎</option>
+                    <option>物理・物理基礎</option>
+                    <option>地学・地学基礎</option>
+                    <option>歴史総合</option>
+                    <option>地理</option>
+                    <option>日本史</option>
+                    <option>世界史</option>
+                    <option>公共</option>
+                    <option>情報</option>
+                    <option>保健体育</option>
+                    <option>家庭科</option>
+                    <option>国語</option>
+                    <option>数学</option>
+                    <option>理科</option>
+                    <option>英語</option>
+                    <option>地歴</option>
+                    <option>その他</option>
+                  </select>
+                </td>
+              </tr>
+              <tr>
+                <td>文理区分<span style="color:red">*</span></td>
+                <td class="radios">
+                  <label><input type="radio" name="stream" value="区分なし" checked required>区分なし</label>
+                  <label><input type="radio" name="stream" value="理系のみ">理系のみ</label>
+                  <label><input type="radio" name="stream" value="文系のみ">文系のみ</label>
+                  <label><input type="radio" name="stream" value="理数科のみ">理数科のみ</label>
+                </td>
+              </tr>
+              <tr>
+                <td>内容<span style="color:red">*</span></td>
+                <td class="radios">
+                  <label><input type="radio" name="contentType" value="問題＆解答/解説" required>問題＆解答/解説</label>
+                  <label><input type="radio" name="contentType" value="問題のみ">問題のみ</label>
+                  <label><input type="radio" name="contentType" value="解答/解説のみ">解答/解説のみ</label>
+                </td>
+              </tr>
+              <tr class="form-row-wide">
+                <td>コメント</td>
+                <td>
+                  <textarea id="comment" placeholder="コメントを入力" style="font-size:0.95rem;"></textarea>
+                  <div class="desc">例　前年とほとんど同じでした。<br>　　作問は遠藤先生です。</div>
+                </td>
+              </tr>
+            </table>
+            <!-- Step1からファイル追加へ進むボタン（重複チェックを行う） -->
+            <button type="button" id="goToFilesBtn" class="upload-btn">ファイル追加へ</button>
+          </form>
+          <p class="desc" style="margin-top:0.8em;">※同じ内容が既に登録されている場合は確認が表示されます。</p>
+        </div>
       </div>
-    </div>
+      <div class="card" id="step2Card">
+        <div class="card-title" id="step2Title">
+          <span class="step-label">Step2 ファイル追加・編集</span>
+          <button type="button" class="back-btn" id="backToStep1Btn">情報入力に戻る</button>
+        </div>
+        <div class="card-content closed" id="step2Content">
+          <form id="fileForm">
+            <div class="file-input-wrapper" id="fileDropArea">
+              <input type="file" id="fileInput" accept=".pdf,application/pdf,image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif" multiple style="display:none;">
+              <div id="customFileBtn" class="custom-file-btn">
+                <span class="file-svg" aria-hidden="true">
+                  <svg viewBox="0 0 48 48" width="56" height="56" fill="#f7faff" stroke="#0071e3" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round" style="display:block;margin:0 auto;">
+                    <rect x="10" y="6" width="28" height="36" rx="4" />
+                    <polyline points="18,16 30,16" />
+                    <polyline points="18,24 30,24" />
+                    <polyline points="18,32 26,32" />
+                  </svg>
+                </span>
+                <span id="fileBtnLabel" class="file-btn-label">ここにファイルをドラッグ＆ドロップ<br>またはクリックで選択・撮影</span>
+              </div>
+              <small>対応形式：PDF / 画像</small>
+            </div>
+            <div id="fileListInfo"
+              style="margin-bottom: 0.7em; font-size: 0.97em; color: #555; line-height: 1.7; text-align:center;">
+              <div>画像はサムネイルクリックで拡大プレビュー・左端をドラッグで順番変更可能</div>
+              <div>現在のファイル名やタグ情報は一切アップロードされないのでご安心ください。</div>
+            </div>
+            <div id="fileValidationMsg" role="alert" style="display:none;margin:10px 0;padding:10px 14px;border-radius:6px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:0.9rem;line-height:1.5;"></div>
+            <ul id="fileList" style="min-height: 4.5em; transition: min-height 0.3s;"></ul>
+            <div class="upload-toolbar">
+              <button type="button" id="reverseOrderBtn"
+                style="padding: 0.5em 1.2em; border-radius: 8px; border: 1px solid #0071e3; background: #fff; color: #0071e3; font-weight: bold; cursor: pointer;">順序を逆にする</button>
+              <label style="display: flex; align-items: center; gap: 0.5em; font-size: 1em; position: relative;">
+                <input type="checkbox" id="colorUploadCheckbox"> 画像をカラーでアップロード(非推奨)
+                <span id="colorHelp"
+                  style="cursor:pointer; color:#0071e3; font-weight:bold; font-size:1.1em; user-select:none;">？</span>
+                <span id="colorHelpPopup"
+                  style="display:none; position:absolute; right:0; top:calc(100% + 6px); background:#eee; color:#444; border:1px solid #bbb; border-radius:6px; padding:0.5em 0.75em; font-size:0.90em; box-shadow:0 2px 8px rgba(0,0,0,0.12); z-index:100; width:min(240px, 75vw); text-align:left; white-space:normal; line-height:1.45;">カラーでのアップロードはファイルサイズが大きくなるため時間がかかります</span>
+              </label>
+            </div>
+            <!-- upload trigger -->
+            <button type="button" id="startUploadBtn" class="upload-btn">アップロード</button>
+            <div id="uploadInfo"
+              style="margin-top:0.8em; margin-bottom:0.7em; color:#555; font-size:0.92em; text-align:center;">
+              アップロード後に報酬フリー時間・チケットを獲得できます。
+            </div>
+            <div id="message" class="success-msg" style="display:none;"></div>
+            <div id="afterUploadBtns" style="display:none; text-align:center; margin-top:1.5em; margin-bottom:1em;">
+              <a id="fileViewLink" class="file-link" href="#" target="_blank"
+                style="display:inline-block; margin-right:1.5em;">ファイルを確認</a>
+              <button type="button" class="continue-btn" id="continueBtn"
+                style="display:inline-block;">続けてアップロード</button>
+            </div>
+          </form>
+
+        </div>
+      </div>
     </div>
   </main>
   <div id="previewModal" class="preview-modal">
@@ -224,21 +293,31 @@
   </div>
   <!-- 報酬カードゲームモーダル -->
   <div id="cardGameModal" class="preview-modal" style="display:none; align-items:center; justify-content:center;">
-    <div class="preview-content" style="position:relative; min-width:320px; max-width:95vw; text-align:center; padding:18px;">
+    <div class="preview-content"
+      style="position:relative; min-width:320px; max-width:95vw; text-align:center; padding:18px;">
       <button type="button" id="closeCardGameBtn" class="preview-close" aria-label="閉じる" title="閉じる">&times;</button>
       <h3 id="cardGameTitle">報酬ゲーム</h3>
-      <div id="cardGameStatus" style="font-size:1rem; margin-bottom:10px;">獲得: <span id="accumulatedDisplay">0時間 / 0枚</span></div>
+      <div id="cardGameStatus" style="font-size:1rem; margin-bottom:10px;">獲得: <span id="accumulatedDisplay">0時間 /
+          0枚</span></div>
 
       <div id="normalGameView">
         <div id="cardsContainer" style="display:flex; gap:12px; justify-content:center; margin:12px 0;">
-          <div class="card-slot" data-index="0" style="width:120px; height:160px; background:#223; border-radius:8px; display:flex; align-items:center; justify-content:center; color:#fff; font-weight:700; cursor:pointer;">?</div>
-          <div class="card-slot" data-index="1" style="width:120px; height:160px; background:#223; border-radius:8px; display:flex; align-items:center; justify-content:center; color:#fff; font-weight:700; cursor:pointer;">?</div>
-          <div class="card-slot" data-index="2" style="width:120px; height:160px; background:#223; border-radius:8px; display:flex; align-items:center; justify-content:center; color:#fff; font-weight:700; cursor:pointer;">?</div>
+          <div class="card-slot" data-index="0"
+            style="width:120px; height:160px; background:#223; border-radius:8px; display:flex; align-items:center; justify-content:center; color:#fff; font-weight:700; cursor:pointer;">
+            ?</div>
+          <div class="card-slot" data-index="1"
+            style="width:120px; height:160px; background:#223; border-radius:8px; display:flex; align-items:center; justify-content:center; color:#fff; font-weight:700; cursor:pointer;">
+            ?</div>
+          <div class="card-slot" data-index="2"
+            style="width:120px; height:160px; background:#223; border-radius:8px; display:flex; align-items:center; justify-content:center; color:#fff; font-weight:700; cursor:pointer;">
+            ?</div>
         </div>
         <div id="cardMessage" style="min-height:36px; margin-bottom:8px;">カードを1枚選択</div>
         <div id="normalChoiceActions" style="display:none; gap:0.6rem; justify-content:center; margin-top:8px;">
-          <button type="button" id="enterDoubleBtn" class="upload-btn" style="background:#ffb703; color:#111; margin:0; width:auto; padding:10px 20px;">ダブルアップ</button>
-          <button type="button" id="acceptNormalBtn" class="upload-btn" style="background:#28a745; color:#fff; margin:0; width:auto; padding:10px 20px;">受け取る</button>
+          <button type="button" id="enterDoubleBtn" class="upload-btn"
+            style="background:#ffb703; color:#111; margin:0; width:auto; padding:10px 20px;">ダブルアップ</button>
+          <button type="button" id="acceptNormalBtn" class="upload-btn"
+            style="background:#28a745; color:#fff; margin:0; width:auto; padding:10px 20px;">受け取る</button>
         </div>
       </div>
 
@@ -246,9 +325,12 @@
         <div id="doubleMessage" style="min-height:36px; margin-bottom:10px; font-size:0.95rem;"></div>
         <div id="doubleCards" style="display:flex; gap:12px; justify-content:center; margin:12px 0;"></div>
         <div id="doubleActions" style="display:flex; gap:0.6rem; justify-content:center; margin-top:10px;">
-          <button type="button" id="startDoubleBtn" class="upload-btn" style="background:#ffb703; color:#111; margin:0; width:auto; padding:10px 20px;">ダブルアップ</button>
-          <button type="button" id="skipDoubleBtn" class="upload-btn" style="background:#28a745; color:#fff; margin:0; width:auto; padding:10px 20px;">受け取る</button>
-          <button type="button" id="endEarlyBtn" class="upload-btn" style="background:#28a745; color:#fff; display:none; margin:0; width:auto; padding:10px 20px;">終了</button>
+          <button type="button" id="startDoubleBtn" class="upload-btn"
+            style="background:#ffb703; color:#111; margin:0; width:auto; padding:10px 20px;">ダブルアップ</button>
+          <button type="button" id="skipDoubleBtn" class="upload-btn"
+            style="background:#28a745; color:#fff; margin:0; width:auto; padding:10px 20px;">受け取る</button>
+          <button type="button" id="endEarlyBtn" class="upload-btn"
+            style="background:#28a745; color:#fff; display:none; margin:0; width:auto; padding:10px 20px;">終了</button>
         </div>
       </div>
     </div>
@@ -586,7 +668,7 @@
             updateAccumDisplay();
             if (startDoubleBtn) startDoubleBtn.style.display = 'none';
             if (skipDoubleBtn) skipDoubleBtn.style.display = 'none';
-            doubleMessage.innerHTML = '失敗…（保証: チケット1枚）保存中…';
+            doubleMessage.innerHTML = '失敗…（チケット1枚獲得）';
             applyRewards().then(ok => {
               doubleMessage.innerHTML = ok
                 ? '失敗… <strong>チケット1枚</strong> 獲得'
@@ -638,18 +720,32 @@
         };
       }
 
-      if (acceptNormalBtn) {
-        acceptNormalBtn.onclick = async () => {
-          acceptNormalBtn.disabled = true;
-          if (enterDoubleBtn) enterDoubleBtn.disabled = true;
-          const ok = await applyRewards();
-          if (ok) {
-            modal.style.display = 'none';
-          } else {
-            acceptNormalBtn.disabled = false;
-            if (enterDoubleBtn) enterDoubleBtn.disabled = false;
+      async function acceptAndClose(triggerBtn, originalHtml) {
+        const allBtns = [acceptNormalBtn, enterDoubleBtn, startDoubleBtn, skipDoubleBtn, endEarlyBtn, closeCardGameBtn].filter(Boolean);
+        allBtns.forEach(b => { b.disabled = true; });
+        if (triggerBtn) triggerBtn.innerHTML = '<span class="spinner"></span> 受け取り中…';
+        if (msg) msg.textContent = '報酬を保存しています…';
+        if (doubleMsg) doubleMsg.textContent = '報酬を保存しています…';
+        const ok = await applyRewards();
+        if (ok) {
+          const summary = `フリー${accumulated.hours}時間・チケット${accumulated.tickets}枚を受け取りました`;
+          if (msg) msg.textContent = summary;
+          if (doubleMsg) doubleMsg.textContent = summary;
+          const mainMsg = document.getElementById('message');
+          if (mainMsg) {
+            mainMsg.textContent = `アップロード完了！（${summary}）`;
           }
-        };
+          modal.style.display = 'none';
+        } else {
+          if (triggerBtn && originalHtml !== undefined) triggerBtn.innerHTML = originalHtml;
+          allBtns.forEach(b => { b.disabled = false; });
+        }
+        return ok;
+      }
+
+      if (acceptNormalBtn) {
+        const origHtml = acceptNormalBtn.innerHTML;
+        acceptNormalBtn.onclick = () => acceptAndClose(acceptNormalBtn, origHtml);
       }
 
       startDoubleBtn.onclick = () => {
@@ -658,26 +754,15 @@
         performDoubleAttempt();
       };
 
-      skipDoubleBtn.onclick = async () => {
-        skipDoubleBtn.disabled = true;
-        if (startDoubleBtn) startDoubleBtn.disabled = true;
-        const ok = await applyRewards();
-        if (ok) {
-          modal.style.display = 'none';
-        } else {
-          skipDoubleBtn.disabled = false;
-          if (startDoubleBtn) startDoubleBtn.disabled = false;
-        }
+      skipDoubleBtn.onclick = () => {
+        const origHtml = skipDoubleBtn.innerHTML;
+        acceptAndClose(skipDoubleBtn, origHtml);
       };
 
       if (endEarlyBtn) {
-        endEarlyBtn.onclick = async () => {
-          endEarlyBtn.disabled = true;
-          const ok = await applyRewards();
-          endEarlyBtn.disabled = false;
-          if (ok) {
-            modal.style.display = 'none';
-          }
+        endEarlyBtn.onclick = () => {
+          const origHtml = endEarlyBtn.innerHTML;
+          acceptAndClose(endEarlyBtn, origHtml);
         };
       }
 
@@ -707,16 +792,21 @@
       if (normalView) normalView.style.display = 'block';
       if (doubleView) doubleView.style.display = 'none';
       if (normalChoiceActions) normalChoiceActions.style.display = 'none';
-      if (endEarlyBtn) endEarlyBtn.style.display = 'none';
+      if (acceptNormalBtn) { acceptNormalBtn.style.display = ''; acceptNormalBtn.disabled = false; acceptNormalBtn.textContent = '受け取る'; }
+      if (enterDoubleBtn) { enterDoubleBtn.style.display = ''; enterDoubleBtn.disabled = false; }
+      if (startDoubleBtn) { startDoubleBtn.style.display = ''; startDoubleBtn.disabled = false; }
+      if (skipDoubleBtn) { skipDoubleBtn.style.display = ''; skipDoubleBtn.disabled = false; skipDoubleBtn.textContent = '受け取る'; }
+      if (endEarlyBtn) { endEarlyBtn.style.display = 'none'; endEarlyBtn.disabled = false; endEarlyBtn.textContent = '終了'; }
+      if (closeCardGameBtn) closeCardGameBtn.disabled = false;
       msg.textContent = 'カードを1枚選択';
       updateAccumDisplay();
     }
   </script>
   <script>
     'use strict';
-    const fileInput    = document.getElementById('fileInput');
-    const fileList     = document.getElementById('fileList');
-    const message      = document.getElementById('message');
+    const fileInput = document.getElementById('fileInput');
+    const fileList = document.getElementById('fileList');
+    const message = document.getElementById('message');
     let files = [], sorter, mergedPdfBlob = null;
     // Fileオブジェクトとカラー設定をキーにした変換済みJPEGキャッシュ
     const convertedImageCache = new WeakMap();
@@ -779,9 +869,15 @@
               }
               ctx.putImageData(imageData, 0, 0);
             }
-            const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
-            const bytesPromise = fetch(dataUrl).then(res => res.arrayBuffer());
-            resolve({ dataUrl, bytesPromise });
+            canvas.toBlob((blob) => {
+              if (!blob) {
+                reject(new Error('画像の変換に失敗しました'));
+                return;
+              }
+              const previewUrl = URL.createObjectURL(blob);
+              const bytesPromise = blob.arrayBuffer();
+              resolve({ dataUrl: previewUrl, bytesPromise });
+            }, 'image/jpeg', 0.8);
           } catch (error) {
             perFile.delete(colorKey);
             reject(error);
@@ -875,7 +971,7 @@
         touchStartThreshold: 0,
         fallbackOnBody: true,
         forceFallback: false,
-        onEnd: function(evt) {
+        onEnd: function (evt) {
           if (evt.oldIndex !== evt.newIndex) {
             const item = files.splice(evt.oldIndex, 1)[0];
             files.splice(evt.newIndex, 0, item);
@@ -952,16 +1048,75 @@
       const mime = String(file.type || '').toLowerCase();
       return mime.includes('pdf') || /\.pdf$/i.test(file.name || '');
     }
-    // ファイル選択時
-    fileInput.addEventListener('change', e => {
-      for (const f of e.target.files) {
-        if (!files.some(x => x.name === f.name && x.lastModified === f.lastModified)) {
-          files.push(f);
-          appendFileItem(f);
-        }
+    const MAX_TOTAL_BYTES = 10 * 1024 * 1024;
+    const ALLOWED_IMAGE_MIME = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+    const ALLOWED_IMAGE_EXT = /\.(jpe?g|png|webp|gif)$/i;
+    const ALLOWED_PDF_EXT = /\.pdf$/i;
+
+    function showFileValidationMsg(messages) {
+      const box = document.getElementById('fileValidationMsg');
+      if (!box) return;
+      if (!messages || messages.length === 0) {
+        box.style.display = 'none';
+        box.textContent = '';
+        return;
       }
-      fileInput.value = '';
+      box.style.display = 'block';
+      box.innerHTML = messages.map(m => `<div>${escapeHtml(m)}</div>`).join('');
+    }
+
+    async function isValidPdfMagic(file) {
+      try {
+        const header = await file.slice(0, 5).text();
+        return header === '%PDF-';
+      } catch (e) {
+        return false;
+      }
+    }
+
+    async function addValidatedFiles(fileList) {
+      const errors = [];
+      let currentTotal = files.reduce((sum, f) => sum + (f.size || 0), 0);
+
+      for (const f of Array.from(fileList || [])) {
+        if (files.some(x => x.name === f.name && x.lastModified === f.lastModified)) {
+          continue;
+        }
+        const isPdf = f.type === 'application/pdf' || ALLOWED_PDF_EXT.test(f.name);
+        const isImage = ALLOWED_IMAGE_MIME.has(f.type) || (!f.type && ALLOWED_IMAGE_EXT.test(f.name)) || (f.type && f.type.startsWith('image/') && ALLOWED_IMAGE_EXT.test(f.name));
+
+        if (!isPdf && !isImage) {
+          errors.push(`「${f.name}」は非対応の形式です（許可: PDF, JPG, PNG, WebP, GIF）。`);
+          continue;
+        }
+        if (isPdf) {
+          const validMagic = await isValidPdfMagic(f);
+          if (!validMagic) {
+            errors.push(`「${f.name}」は有効なPDFファイルではありません。`);
+            continue;
+          }
+          if (f.size > MAX_TOTAL_BYTES) {
+            errors.push(`「${f.name}」は10MBを超えています（単体PDF上限: 10MB）。`);
+            continue;
+          }
+        }
+        if (currentTotal + f.size > MAX_TOTAL_BYTES) {
+          errors.push(`「${f.name}」を追加すると合計サイズが10MBを超えるため除外しました。`);
+          continue;
+        }
+        currentTotal += f.size;
+        files.push(f);
+        appendFileItem(f);
+      }
+
+      showFileValidationMsg(errors);
       updateFileBtnLabel();
+    }
+
+    // ファイル選択時
+    fileInput.addEventListener('change', async e => {
+      await addValidatedFiles(e.target.files);
+      fileInput.value = '';
     });
     // ドラッグ＆ドロップ対応
     fileDropArea.addEventListener('dragover', e => {
@@ -972,16 +1127,10 @@
       e.preventDefault();
       fileDropArea.classList.remove('dragover');
     });
-    fileDropArea.addEventListener('drop', e => {
+    fileDropArea.addEventListener('drop', async e => {
       e.preventDefault();
       fileDropArea.classList.remove('dragover');
-      for (const f of e.dataTransfer.files) {
-        if (!files.some(x => x.name === f.name && x.lastModified === f.lastModified)) {
-          files.push(f);
-          appendFileItem(f);
-        }
-      }
-      updateFileBtnLabel();
+      await addValidatedFiles(e.dataTransfer.files);
     });
     function updateFileBtnLabel() {
       if (files.length === 0) {
@@ -1003,7 +1152,7 @@
       }
       reorderFileListDom();
     }
-    
+
     // プレビュー
     function showPreview(src, name) {
       const modal = document.getElementById('previewModal');
@@ -1016,7 +1165,7 @@
       const modal = document.getElementById('previewModal');
       modal.classList.remove('show');
     }
-    document.getElementById('previewModal').addEventListener('click', function(e) {
+    document.getElementById('previewModal').addEventListener('click', function (e) {
       if (e.target === this) closePreview();
     });
 
@@ -1063,7 +1212,7 @@
             goBtn.disabled = false;
             if (!goBtn.textContent || goBtn.textContent.trim() === '') goBtn.textContent = 'ファイル追加へ';
           }
-        } catch(e) { console.error('restore goToFilesBtn error', e); }
+        } catch (e) { console.error('restore goToFilesBtn error', e); }
       });
 
       step2Title.addEventListener('click', (e) => {
@@ -1092,7 +1241,7 @@
         const stream = metaForm.querySelector('input[name="stream"]:checked')?.value || '';
         const userContent = metaForm.querySelector('input[name="contentType"]:checked')?.value || '';
 
-        if (!typeVal || typeVal === '考査以外') return {ok:true, chosenContent: userContent};
+        if (!typeVal || typeVal === '考査以外') return { ok: true, chosenContent: userContent };
 
         let data = [];
         try {
@@ -1101,16 +1250,16 @@
             : await kosamuraAPI.getData();
         } catch (e) {
           console.error('getData error', e);
-          return {ok:true, chosenContent: userContent};
+          return { ok: true, chosenContent: userContent };
         }
 
         const matched = data.filter(item => {
           try {
-            return String(item.grade||'') === String(grade) && String(item.year||'') === String(year) && String(item.type||'') === String(typeVal) && String(item.subject||'') === String(subject) && String(item.stream||'') === String(stream);
-          } catch(e){ return false; }
+            return String(item.grade || '') === String(grade) && String(item.year || '') === String(year) && String(item.type || '') === String(typeVal) && String(item.subject || '') === String(subject) && String(item.stream || '') === String(stream);
+          } catch (e) { return false; }
         });
 
-        if (!matched.length) return {ok:true, chosenContent: userContent};
+        if (!matched.length) return { ok: true, chosenContent: userContent };
 
         const existing = new Set();
         for (const m of matched) {
@@ -1123,7 +1272,7 @@
 
         if (hasAll || (hasQ && hasA)) {
           const cont = confirm('問題、解答ともにすでに収蔵されていますが、続行しますか？\n特別な場合にのみ続行してください。');
-          return {ok: cont, chosenContent: userContent};
+          return { ok: cont, chosenContent: userContent };
         }
 
         if ((hasQ && !hasA) || (hasA && !hasQ)) {
@@ -1149,7 +1298,7 @@
               const cancelDup = () => {
                 document.removeEventListener('keydown', onDupKeydown);
                 overlay.remove();
-                resolve({ok:false, chosenContent:userContent});
+                resolve({ ok: false, chosenContent: userContent });
               };
               const onDupKeydown = (ev) => {
                 if (ev.key === 'Escape') cancelDup();
@@ -1164,7 +1313,7 @@
                 const sel = overlay.querySelector('input[name="dupContentChoice"]:checked');
                 const chosen = sel ? sel.value : userContent;
                 overlay.remove();
-                resolve({ok:true, chosenContent: chosen});
+                resolve({ ok: true, chosenContent: chosen });
               });
             });
           }
@@ -1192,7 +1341,7 @@
             const cancelDup2 = () => {
               document.removeEventListener('keydown', onDupKeydown2);
               overlay.remove();
-              resolve({ok:false, chosenContent:userContent});
+              resolve({ ok: false, chosenContent: userContent });
             };
             const onDupKeydown2 = (ev) => {
               if (ev.key === 'Escape') cancelDup2();
@@ -1207,12 +1356,12 @@
               const sel = overlay.querySelector('input[name="dupContentChoice2"]:checked');
               const chosen = sel ? sel.value : userContent;
               overlay.remove();
-              resolve({ok:true, chosenContent: chosen});
+              resolve({ ok: true, chosenContent: chosen });
             });
           });
         }
 
-        return {ok:true, chosenContent: userContent};
+        return { ok: true, chosenContent: userContent };
       }
 
       if (goToFilesBtn) {
@@ -1249,10 +1398,10 @@
             goToFilesBtn.disabled = true;
             goToFilesBtn.textContent = originalText;
 
-            step2Card.scrollIntoView({behavior:'smooth', block:'start'});
+            step2Card.scrollIntoView({ behavior: 'smooth', block: 'start' });
             const header = document.querySelector('header');
             const headerHeight = header ? header.offsetHeight : 80;
-            window.scrollBy({top: -headerHeight, left: 0, behavior: 'smooth'});
+            window.scrollBy({ top: -headerHeight, left: 0, behavior: 'smooth' });
           } catch (err) {
             console.error('duplicate check error', err);
             alert('重複チェックに失敗しました。ネットワークを確認して再度お試しください。');
@@ -1267,7 +1416,7 @@
       if (startUploadBtnEl) {
         startUploadBtnEl.addEventListener('click', () => {
           if (typeof metaForm.requestSubmit === 'function') metaForm.requestSubmit();
-          else metaForm.dispatchEvent(new Event('submit', {cancelable:true}));
+          else metaForm.dispatchEvent(new Event('submit', { cancelable: true }));
         });
       }
 
@@ -1275,10 +1424,10 @@
         closeCard(step2Card);
         openCard(step1Card);
         backToStep1Btn.style.display = 'none';
-        step1Card.scrollIntoView({behavior:'smooth', block:'start'});
+        step1Card.scrollIntoView({ behavior: 'smooth', block: 'start' });
         const header = document.querySelector('header');
         const headerHeight = header ? header.offsetHeight : 80;
-        window.scrollBy({top: -headerHeight, left: 0, behavior: 'smooth'});
+        window.scrollBy({ top: -headerHeight, left: 0, behavior: 'smooth' });
         try {
           const goBtn = document.getElementById('goToFilesBtn');
           if (goBtn) {
@@ -1287,7 +1436,7 @@
             goBtn.disabled = false;
             if (!goBtn.textContent || goBtn.textContent.trim() === '') goBtn.textContent = 'ファイル追加へ';
           }
-        } catch(e) { console.error('restore goToFilesBtn error', e); }
+        } catch (e) { console.error('restore goToFilesBtn error', e); }
       });
 
       openCard(step1Card);
@@ -1315,13 +1464,13 @@
       });
 
       // 情報入力フォーム送信時にPDF結合→アップロード
-      metaForm.addEventListener('submit', async function(e) {
+      metaForm.addEventListener('submit', async function (e) {
         e.preventDefault();
         const btn = document.getElementById('startUploadBtn');
         btn.disabled = true;
         btn.classList.add('loading');
         btn.textContent = 'タグデータ記録中...';
-        
+
         window.isUploading = true;
         message.style.display = 'none';
         if (!files.length) {
@@ -1343,9 +1492,9 @@
           const { PDFDocument } = PDFLib;
           const pdfDoc = await PDFDocument.create();
           pdfDoc.setCreator('秋高考査村');
-          
+
           btn.textContent = '結合処理中...';
-          
+
           for (let i = 0; i < files.length; i++) {
             const f = files[i];
             btn.textContent = `結合処理中...（${i + 1}/${files.length}ページ完了）`;
@@ -1378,13 +1527,13 @@
             this.querySelector('input[name="contentType"]:checked')?.value || ''
           ].map(s => s.replace(/\s+/g, '')).filter(Boolean).join('_') + '.pdf';
           const mergedPdfBlob = new Blob([pdfBytes], { type: 'application/pdf' });
-          
+
           if (mergedPdfBlob.size > 10 * 1024 * 1024) {
             throw new Error('ファイルサイズが大きすぎます（10MB以下にしてください）');
           }
-          
+
           btn.textContent = 'ファイル変換中...';
-          
+
           const b64 = await new Promise((res, rej) => {
             const reader = new FileReader();
             reader.onload = () => res(reader.result.split(',')[1]);
@@ -1401,7 +1550,7 @@
           const comment = document.getElementById('comment').value;
           const fileFormat = 'PDF';
           const filename = autoFileName;
-          
+
           const deviceInfo = {
             userAgent: navigator.userAgent || 'Unknown',
             platform: navigator.platform || 'Unknown',
@@ -1412,9 +1561,9 @@
             publicIP: '無効',
             privateIP: '無効'
           };
-          
+
           btn.textContent = '頑張ってアップロードしています...';
-          
+
           try {
             const uploadResult = await kosamuraAPI.uploadFileAndRecord(
               grade, year, type, subject, stream, contentType, fileFormat, comment,
@@ -1422,17 +1571,17 @@
             );
             const postId = uploadResult.id;
             const rewardToken = uploadResult.rewardToken;
-            
+
             window.isUploading = false;
             btn.classList.remove('loading');
             btn.textContent = 'アップロード完了';
             btn.style.display = 'none';
-            
+
             const uploadButton = document.getElementById('startUploadBtn');
             const uploadInfo = document.getElementById('uploadInfo');
             if (uploadButton) uploadButton.style.display = 'none';
             if (uploadInfo) uploadInfo.style.display = 'none';
-            
+
             message.style.display = 'block';
             message.textContent = 'アップロードありがとうございます！考査村が進歩しました。';
             message.style.background = '#e0ffe0';
@@ -1442,20 +1591,20 @@
             message.style.borderRadius = '8px';
             message.style.fontWeight = '500';
             message.style.fontSize = '1em';
-            
+
             const afterBtns = document.getElementById('afterUploadBtns');
             const fileViewLink = document.getElementById('fileViewLink');
             fileViewLink.dataset.fileId = String(postId);
             afterBtns.style.display = 'block';
             fileViewLink.style.display = 'inline-block';
-            
+
             // アップロード完了時は重複チェック用キャッシュを破棄
             if (typeof kosamuraAPI.invalidateDataCache === 'function') {
               kosamuraAPI.invalidateDataCache();
             }
 
             // 自動1時間付与・選択ダイアログを廃止し、直接3枚カード報酬ゲームを開始
-            try { showCardGameModal(rewardToken); } catch(e){ console.error('card game show error', e); }
+            try { showCardGameModal(rewardToken); } catch (e) { console.error('card game show error', e); }
           } catch (error) {
             throw new Error('アップロード失敗: ' + error.message);
           }
@@ -1479,14 +1628,14 @@
         clearFileList();
         fileInput.value = '';
         updateFileBtnLabel();
-        
+
         const colorUploadCheckbox = document.getElementById('colorUploadCheckbox');
         if (colorUploadCheckbox) colorUploadCheckbox.checked = false;
-        
+
         message.style.display = 'none';
         document.getElementById('afterUploadBtns').style.display = 'none';
         fileViewLink.style.display = 'none';
-        
+
         const uploadButton = document.getElementById('startUploadBtn');
         const uploadInfo = document.getElementById('uploadInfo');
         if (uploadButton) {
@@ -1496,7 +1645,7 @@
           uploadButton.textContent = 'アップロード';
         }
         if (uploadInfo) uploadInfo.style.display = 'block';
-        
+
         const goBtn = document.getElementById('goToFilesBtn');
         if (goBtn) {
           goBtn.classList.remove('queried');
@@ -1504,31 +1653,31 @@
           goBtn.disabled = false;
           goBtn.textContent = 'ファイル追加へ';
         }
-        
+
         closeCard(step2Card);
         openCard(step1Card);
         backToStep1Btn.style.display = 'none';
-        
-        try { 
+
+        try {
           restoreCardSlots();
-          const modal = document.getElementById('cardGameModal'); 
+          const modal = document.getElementById('cardGameModal');
           if (modal) modal.style.display = 'none';
-          const doubleArea = document.getElementById('doubleUpArea'); 
+          const doubleArea = document.getElementById('doubleUpView');
           if (doubleArea) doubleArea.style.display = 'none';
-          const endBtn = document.getElementById('endEarlyBtn'); 
+          const endBtn = document.getElementById('endEarlyBtn');
           if (endBtn) endBtn.style.display = 'none';
-        } catch(e){ console.error('reset card game error', e); } 
-        
-        step1Card.scrollIntoView({behavior:'smooth', block:'start'});
+        } catch (e) { console.error('reset card game error', e); }
+
+        step1Card.scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
-      
+
       // 写真撮影時の注意ポップアップ機能
       const photoGuideBtn = document.getElementById('photoGuideBtn');
       const photoGuideModal = document.getElementById('photoGuideModal');
       const closePhotoGuide = document.getElementById('closePhotoGuide');
       const closePhotoGuideBottom = document.getElementById('closePhotoGuideBottom');
       const photoGuideAutoOpenCheckbox = document.getElementById('photoGuideAutoOpenCheckbox');
-      
+
       function syncPhotoGuideCheckbox() {
         photoGuideAutoOpenCheckbox.checked = (localStorage.getItem('photoGuideAutoOpen') === 'false');
       }
@@ -1539,35 +1688,35 @@
         photoGuideModal.classList.add('show');
         document.body.style.overflow = 'hidden';
       });
-      
+
       closePhotoGuide.addEventListener('click', () => {
         photoGuideModal.classList.remove('show');
         document.body.style.overflow = '';
       });
-      
+
       closePhotoGuideBottom.addEventListener('click', () => {
         photoGuideModal.classList.remove('show');
         document.body.style.overflow = '';
       });
-      
+
       photoGuideModal.addEventListener('click', (e) => {
         if (e.target === photoGuideModal) {
           photoGuideModal.classList.remove('show');
           document.body.style.overflow = '';
         }
       });
-      
+
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape' && photoGuideModal.classList.contains('show')) {
           photoGuideModal.classList.remove('show');
           document.body.style.overflow = '';
         }
       });
-      
+
       photoGuideAutoOpenCheckbox.addEventListener('change', () => {
         localStorage.setItem('photoGuideAutoOpen', !photoGuideAutoOpenCheckbox.checked);
       });
-      
+
       function showPhotoGuideOnLoad() {
         const shouldAutoOpen = localStorage.getItem('photoGuideAutoOpen') !== 'false';
         if (shouldAutoOpen) {
@@ -1575,7 +1724,7 @@
           document.body.style.overflow = 'hidden';
         }
       }
-      
+
       setTimeout(showPhotoGuideOnLoad, 500);
     });
   </script>
@@ -1584,14 +1733,14 @@
       kosamuraAPI.incrementAccessCount().catch(error => {
         console.error('アクセスカウント更新エラー:', error);
       });
-      
+
       const colorUploadCheckbox = document.getElementById('colorUploadCheckbox');
       if (colorUploadCheckbox) {
         colorUploadCheckbox.addEventListener('change', () => {
           refreshFileThumbnails();
         });
       }
-      
+
       window.addEventListener('beforeunload', (e) => {
         if (window.isUploading) {
           e.preventDefault();
@@ -1599,7 +1748,7 @@
           return 'アップロード中です。ページを離れるとアップロードが中断されます。本当に離れますか？';
         }
       });
-      
+
       window.addEventListener('popstate', (e) => {
         if (window.isUploading) {
           e.preventDefault();
@@ -1613,25 +1762,25 @@
       });
     });
   </script>
-  
+
   <!-- 写真撮影時の注意ポップアップ -->
   <div id="photoGuideModal" class="photo-guide-modal">
     <div class="photo-guide-content">
       <button id="closePhotoGuide" class="photo-guide-close">
         <i class="fa-solid fa-times"></i>
       </button>
-      
+
       <div class="photo-guide-inner">
         <h2 class="photo-guide-title">写真を投稿する際のお願い</h2>
         <p class="photo-guide-subtitle">※PDFのみ投稿の方は無視してください</p>
-        
+
         <div class="photo-guide-body">
           <div class="photo-guide-section">
             <h3 class="photo-guide-heading">１．問題・解答・解説のいずれかだけでもOK！</h3>
           </div>
-          
 
-          
+
+
           <div class="photo-guide-section">
             <h3 class="photo-guide-heading">２．冊子形式の問題は、なるべく片ページずつ！</h3>
             <div class="photo-guide-flex">
@@ -1646,7 +1795,7 @@
               </div>
             </div>
           </div>
-          
+
           <div class="photo-guide-section">
             <h3 class="photo-guide-heading">３．用紙いっぱいを撮影</h3>
             <div class="photo-guide-flex">
@@ -1658,12 +1807,12 @@
               </div>
             </div>
           </div>
-          
+
           <div class="photo-guide-section">
             <h3 class="photo-guide-heading">４．氏名などの記載に注意</h3>
             <p class="photo-guide-text">※ファイル名とファイルに含まれる情報は一切アップロードされないのでご安心ください。</p>
           </div>
-          
+
           <div class="photo-guide-actions">
             <div class="photo-guide-checkbox-wrapper">
               <label class="photo-guide-checkbox-label">
@@ -1679,10 +1828,10 @@
       </div>
     </div>
   </div>
-  
+
   <script>
-    (function(){
-      function prefillFromQuery(){
+    (function () {
+      function prefillFromQuery() {
         try {
           const params = new URLSearchParams(location.search);
           if (!params.toString()) return;
@@ -1707,8 +1856,8 @@
             if (s1Card) s1Card.classList.remove('card-closed');
             if (s2) s2.classList.add('closed');
             if (s2Card) s2Card.classList.add('card-closed');
-          } catch(e){}
-          setTimeout(()=>{ const mf = document.getElementById('metaForm'); if (mf) mf.scrollIntoView({behavior:'smooth'}); }, 200);
+          } catch (e) { }
+          setTimeout(() => { const mf = document.getElementById('metaForm'); if (mf) mf.scrollIntoView({ behavior: 'smooth' }); }, 200);
         } catch (e) { console.error('prefillFromQuery error', e); }
       }
       if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', prefillFromQuery); else prefillFromQuery();
@@ -1716,4 +1865,5 @@
   </script>
   <script src="../assets/js/auth.js"></script>
 </body>
+
 </html>

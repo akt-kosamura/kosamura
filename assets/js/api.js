@@ -170,6 +170,7 @@ class KosamuraAPI {
     localStorage.removeItem('kosamura_admin_token');
     localStorage.removeItem('admin_auth');
     this._clearLocalReward();
+    if (typeof this._clearVoteState === 'function') this._clearVoteState();
   }
 
   async adminListUsers() {
